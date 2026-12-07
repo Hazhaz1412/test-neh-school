@@ -96,7 +96,7 @@ const PHOTO_COST := 20.0
 const BATTERY_RECHARGE := 50.0
 const CHALK_CHARGE_SECONDS := 1.5
 const CHALK_MAX_RANGE_MULTIPLIER := 5.0
-const ITEM_NAMES := {"torch": "Đèn pin", "crank": "Đèn bấm tay", "camera": "Máy ảnh", "battery": "Pin", "medicine": "Sơ cứu", "chalk": "Phấn", "medal": "Huy chương mạ"}
+const ITEM_NAMES := {"torch": "Đèn pin", "crank": "Đèn bấm tay", "camera": "Máy ảnh", "battery": "Pin", "medicine": "Sơ cứu", "chalk": "Phấn", "medal": "Huy chương mạ", "axe": "Cây rìu"}
 var inventory: Array[String] = ["torch", "camera", "chalk", "chalk", "chalk", ""]
 var selected_slot := 0
 # selected_slot while nothing is in hand (item put away with its number key).
@@ -218,6 +218,10 @@ func use_selected_item() -> bool:
 			return true
 		"camera":
 			return take_photo()
+		"axe":
+			# Only the cement chapter hands one out (scripts/cement/cement_wall.gd).
+			var night: Node = get_parent().get("cement_night")
+			return night != null and night.wall.swing()
 		"chalk":
 			return begin_chalk_charge("mouse")
 		"battery":
@@ -262,7 +266,7 @@ func take_photo() -> bool:
 	return true
 
 func drop_selected_item() -> bool:
-	if not can_use_item() or is_hidden() or selected_item().is_empty():
+	if not can_use_item() or is_hidden() or selected_item().is_empty() or selected_item() == "axe":
 		return false
 	# A floor ray keeps dropped items reachable and out of walls/closed doors.
 	var forward := -global_basis.z
@@ -387,8 +391,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				var pickup := is_pickup(target)
 				if target.interact(self) and pickup:
 					held_visual.grab_with_right_hand()
-			elif get_parent().get("rooftop_telescope") != null:
-				get_parent().rooftop_telescope.interact_nearest(global_position)
 
 func _physics_process(delta: float) -> void:
 	tick_chalk_charge(delta)
