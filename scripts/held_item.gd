@@ -19,7 +19,7 @@ const HAND_REACH := Vector3(-0.02, -0.04, -0.12)
 const HOLD_POSES := {
 	"torch": "hold_torch", "crank": "hold",
 	"camera": "hold_camera", "medicine": "hold_camera",
-	"battery": "hold_small", "chalk": "hold_small", "medal": "hold_small",
+	"battery": "hold_small", "chalk": "hold_small", "medal": "hold_small", "can": "hold_small",
 }
 # Item origin relative to the pose's anchor (see first_person_arms.gd), in this
 # node's space. Tuned by eye so each item sits in the hand, not near it.
@@ -27,7 +27,7 @@ const GRIP_OFFSETS := {
 	"torch": Vector3.ZERO, # Laid along the fist instead, see ALONG_FIST.
 	"camera": Vector3(-0.08, -0.04, -0.02), # Right hand on the grip side.
 	"medicine": Vector3(-0.07, -0.04, 0.0), # Hand on the box's right edge.
-	"crank": Vector3.ZERO, "battery": Vector3.ZERO, "chalk": Vector3.ZERO, "medal": Vector3.ZERO,
+	"crank": Vector3.ZERO, "battery": Vector3.ZERO, "chalk": Vector3.ZERO, "medal": Vector3.ZERO, "can": Vector3.ZERO,
 }
 # Items laid across the palm (heel to index knuckle, tip forward, top towards
 # the thumb) rather than kept at their tuned facing. "point" is the spot on the
@@ -74,7 +74,7 @@ static func torch_model() -> Node3D:
 static func prop(kind: String) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = {"battery": Color(0.68, 0.57, 0.22), "medicine": Color(0.48, 0.66, 0.56), "chalk": Color(0.80, 0.80, 0.73), "medal": Color(0.86, 0.68, 0.24), "crank": Color(0.32, 0.36, 0.26)}[kind]
+	mat.albedo_color = {"battery": Color(0.68, 0.57, 0.22), "medicine": Color(0.48, 0.66, 0.56), "chalk": Color(0.80, 0.80, 0.73), "medal": Color(0.86, 0.68, 0.24), "crank": Color(0.32, 0.36, 0.26), "can": Color(0.62, 0.66, 0.6)}[kind]
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	visual.material_override = mat
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -84,8 +84,8 @@ static func prop(kind: String) -> MeshInstance3D:
 		visual.mesh = mesh
 	else:
 		var mesh := CylinderMesh.new()
-		mesh.height = {"battery": 0.10, "chalk": 0.12, "medal": 0.012, "crank": 0.17}[kind]
-		mesh.top_radius = {"battery": 0.021, "chalk": 0.009, "medal": 0.05, "crank": 0.042}[kind]
+		mesh.height = {"battery": 0.10, "chalk": 0.12, "medal": 0.012, "crank": 0.17, "can": 0.12}[kind]
+		mesh.top_radius = {"battery": 0.021, "chalk": 0.009, "medal": 0.05, "crank": 0.042, "can": 0.033}[kind]
 		mesh.bottom_radius = mesh.top_radius
 		mesh.radial_segments = 12
 		visual.mesh = mesh
@@ -106,7 +106,7 @@ func _ready() -> void:
 	models["camera"].rotation.y = -0.28
 	models["torch"] = torch_model()
 	player.flashlight.light_cull_mask &= ~HELD_LAYER
-	for kind in ["battery", "medicine", "chalk", "medal", "crank"]:
+	for kind in ["battery", "medicine", "chalk", "medal", "crank", "can"]:
 		models[kind] = prop(kind)
 	for kind in models:
 		# Items hang from the wrist bone; _hold() places them per pose.
@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 	equip = maxf(0, equip - delta * 7)
 	var recoil: float = world.camera_flash.intensity if kind == "camera" else (player.crank_kick if kind == "crank" else 0.0)
 	position = BASE_POSITION + Vector3(0, -equip * 0.18 - recoil * 0.035, recoil * 0.06)
-	var charge: float = player.chalk_charge_fraction() if kind == "chalk" and player.chalk_charging else 0.0
+	var charge: float = player.chalk_charge_fraction() if kind in ["chalk", "can"] and player.chalk_charging else 0.0
 	position += Vector3(0.03, -0.02, 0.10) * charge
 	position.y -= 0.3 * minf(player.look_back_eased / 0.3, 1.0)
 	rotation.x = -charge * 0.45
