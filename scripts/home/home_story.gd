@@ -197,7 +197,7 @@ func _sound(path: String, volume: float) -> AudioStreamPlayer:
 
 func _ask_consent() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	panel = _card("Trước khi tiếp tục", "NEH School có phần chơi diễn ra ngoài cửa sổ game. Nếu bạn cho phép, trong lúc chơi game có thể gửi thông báo hệ thống và tạo một lối tắt cùng một tệp ghi chú trên màn hình nền.\n\nKhông có gì khác bị thay đổi, không có tệp nào của bạn bị đọc hay sửa. Bạn gỡ được bất cứ lúc nào bằng npm run remove-desktop trong thư mục hub.\n\nNếu không cho phép, mọi thứ sẽ diễn ra ngay trong game.", [["Cho phép", _set_consent.bind(true)], ["Chỉ chơi trong game", _set_consent.bind(false)]])
+	panel = _card("Trước khi tiếp tục", "Bí Ẩn Trường Học có phần chơi diễn ra ngoài cửa sổ game. Nếu bạn cho phép, trong lúc chơi game có thể gửi thông báo hệ thống và tạo một lối tắt cùng một tệp ghi chú trên màn hình nền.\n\nKhông có gì khác bị thay đổi, không có tệp nào của bạn bị đọc hay sửa. Bạn gỡ được bất cứ lúc nào bằng npm run remove-desktop trong thư mục hub.\n\nNếu không cho phép, mọi thứ sẽ diễn ra ngay trong game.", [["Cho phép", _set_consent.bind(true)], ["Chỉ chơi trong game", _set_consent.bind(false)]])
 
 func _card(title: String, body: String, buttons: Array) -> Control:
 	var veil := ColorRect.new()

@@ -3,19 +3,22 @@ extends Control
 const Progress := preload("res://scripts/game_progress.gd")
 const SettingsCard := preload("res://scripts/settings_panel.gd")
 const Gear := preload("res://scripts/night_gear.gd")
-const INK := Color(0.92, 0.89, 0.82)
-const TITLE_RED := Color(0.86, 0.14, 0.1)
+const INK := Color(0.24, 0.18, 0.12)
+# Detective look: a deep ink-blue title, the colour of a case file, over the sunlit classroom.
+const TITLE_INK := Color(0.1, 0.2, 0.42)
 var column: VBoxContainer
 var music: AudioStreamPlayer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title("Bí Ẩn Trường Học")
 	add_child(preload("res://scripts/menu_scene.gd").new())
-	# Darkens only the side the buttons sit on, so the room stays in view.
+	# A pale paper wash only on the side the buttons sit on, so the bright room stays in view.
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0, 0, 0, 0.88))
-	ramp.set_color(1, Color(0, 0, 0, 0))
+	ramp.set_color(0, Color(0.98, 0.95, 0.88, 0.82))
+	ramp.set_color(1, Color(0.98, 0.95, 0.88, 0))
 	var fill := GradientTexture2D.new()
 	fill.gradient = ramp
 	var shade := TextureRect.new()
@@ -61,10 +64,13 @@ func _title(content: String, size_px: int, color: Color) -> Label:
 	label.text = content
 	label.add_theme_font_size_override("font_size", size_px)
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_color_override("font_outline_color", Color(1, 0.98, 0.92))
 	label.add_theme_constant_override("outline_size", 6)
 	if size_px >= 40:
-		preload("res://scripts/horror_type.gd").title(label)
+		# The title face without horror_type's shiver shader: a mystery, not a haunting.
+		const HorrorType := preload("res://scripts/horror_type.gd")
+		label.add_theme_font_override("font", HorrorType.TITLE)
+		label.add_theme_constant_override("line_spacing", HorrorType.LINE_GAP)
 	column.add_child(label)
 	return label
 
@@ -81,7 +87,7 @@ func _button(content: String, press: Callable, enabled := true) -> Button:
 
 func show_main() -> void:
 	_clear()
-	_title("NEH SCHOOL", 72, TITLE_RED)
+	_title("BÍ ẨN TRƯỜNG HỌC", 64, TITLE_INK)
 	_title("Những người chưa trở về", 20, INK)
 	var spacer := Control.new()
 	spacer.custom_minimum_size.y = 40
@@ -97,7 +103,7 @@ func show_main() -> void:
 
 func show_singleplayer() -> void:
 	_clear()
-	_title("Chơi đơn", 44, TITLE_RED)
+	_title("Chơi đơn", 44, TITLE_INK)
 	_button("Chơi mới", _ask_new_game)
 	_button("Chọn chương", show_chapters)
 	_button("Quay lại", show_main)
@@ -105,7 +111,7 @@ func show_singleplayer() -> void:
 # Room flow has no backend yet, so its buttons stay disabled.
 func show_multiplayer() -> void:
 	_clear()
-	_title("Chơi mạng", 44, TITLE_RED)
+	_title("Chơi mạng", 44, TITLE_INK)
 	_button("Tạo phòng", show_multiplayer, false)
 	_button("Tìm phòng", show_multiplayer, false)
 	_button("Quay lại", show_main)
@@ -113,7 +119,7 @@ func show_multiplayer() -> void:
 # shortcut: placeholder entries until the shop UI is built, then open it from here.
 func show_shop() -> void:
 	_clear()
-	_title("Cửa hàng", 44, TITLE_RED)
+	_title("Cửa hàng", 44, TITLE_INK)
 	_button("Skin nhân vật", show_shop, false)
 	_button("Skin đã có", show_shop, false)
 	_button("Xem trước skin", show_shop, false)
@@ -124,7 +130,7 @@ func _ask_new_game() -> void:
 		start_new_game()
 		return
 	_clear()
-	_title("Chơi lại từ đầu?", 40, TITLE_RED)
+	_title("Chơi lại từ đầu?", 40, TITLE_INK)
 	_title("Tiến trình, tiền và đồ đã mua sẽ bị xóa.", 18, INK)
 	_button("Xóa và chơi mới", start_new_game)
 	_button("Thôi", show_singleplayer)
@@ -136,7 +142,7 @@ func start_new_game() -> void:
 
 func show_chapters() -> void:
 	_clear()
-	_title("Chọn chương", 44, TITLE_RED)
+	_title("Chọn chương", 44, TITLE_INK)
 	for i in range(Progress.CHAPTERS.size()):
 		var chapter: Dictionary = Progress.CHAPTERS[i]
 		var open: bool = Progress.unlocked(i)
