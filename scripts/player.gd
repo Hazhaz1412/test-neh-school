@@ -100,6 +100,8 @@ const ITEM_NAMES := {"torch": "Đèn pin", "crank": "Đèn bấm tay", "camera":
 # Held and let go to throw: a decoy where it lands (chalk on Night 1, empty cans on Night 2).
 const THROWN := ["chalk", "can"]
 var inventory: Array[String] = ["torch", "camera", "chalk", "chalk", "chalk", ""]
+# Night 0: Peter photographs with his own phone; it works exactly like the camera (Night 1 keeps the camera).
+var camera_is_phone := false
 var selected_slot := 0
 # selected_slot while nothing is in hand (item put away with its number key).
 const EMPTY_HANDS := -1
@@ -151,6 +153,9 @@ func _ready() -> void:
 func selected_item() -> String:
 	# inventory[-1] would quietly return the last slot.
 	return "" if selected_slot == EMPTY_HANDS else inventory[selected_slot]
+
+func item_name(kind: String) -> String:
+	return "Điện thoại" if kind == "camera" and camera_is_phone else ITEM_NAMES[kind]
 
 func add_item(kind: String) -> bool:
 	if not ITEM_NAMES.has(kind):
@@ -371,7 +376,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			cancel_chalk_charge()
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 		if can_use_item() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			if event.keycode == KEY_1 and event.ctrl_pressed and not is_hidden():
 				held_visual.toggle_finger_gun()
@@ -647,7 +651,7 @@ func is_hidden() -> bool:
 func movement_noise(running: bool, quiet: bool) -> float:
 	return 2.0 if quiet else (18.0 if running else 6.0)
 
-func tick_survival(delta: float, wants_hold: bool) -> void:
+func tick_survival(delta: float, wants_hold: bool, by_mic := false) -> void:
 	crank_kick = maxf(0.0, crank_kick - delta * 6.0)
 	if selected_item() == "crank":
 		_tick_crank(delta)
@@ -657,6 +661,16 @@ func tick_survival(delta: float, wants_hold: bool) -> void:
 		if battery <= 0:
 			flashlight.hide()
 			get_parent().notify("Đèn pin hết pin. Tìm pin dự phòng; tường và chỗ nấp vẫn nhìn được bằng ánh trăng.")
+	if by_mic:
+		# Silence into the mic can be kept as long as the player likes; a real sound is heard.
+		breath = 100.0
+		breath_exhausted = false
+		holding_breath = wants_hold
+		breathing_clock -= delta
+		if not holding_breath and breathing_clock <= 0:
+			breathing_clock = 0.75
+			get_parent().emit_noise(global_position, lerpf(5.0, 14.0, GameShell.mic.excess()), "breath")
+		return
 	if breath > 40:
 		breath_exhausted = false
 	holding_breath = is_hidden() and wants_hold and not breath_exhausted
@@ -774,6 +788,7 @@ func reset_survival() -> void:
 	fear = 0
 	breath = 100
 	inventory.assign(["torch", "camera", "chalk", "chalk", "chalk", ""])
+	camera_is_phone = false
 	seized = false
 	selected_slot = 0
 	saved_flashlight = false

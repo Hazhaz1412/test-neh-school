@@ -33,6 +33,19 @@ func cell_for(position: Vector3) -> Vector3i:
 func origin_for(cell: Vector3i) -> Vector3:
 	return Vector3(cell.x * CELL, cell.y * 3.9, cell.z * CELL)
 
+# Instancing groups by category; school_progression.gd clears room 103 by category 2 (furniture).
+static func category_for(node: Node, school: Node) -> int:
+	var path := String(school.get_path_to(node))
+	if path.begins_with("Landscape/"):
+		return 3
+	if path.begins_with("Furniture/fountain/"):
+		return 4
+	if path.begins_with("Furniture/") or path.begins_with("HidingSpots/"):
+		return 2
+	if path.begins_with("Atmosphere/") or path.contains("TransparentWindow"):
+		return -1 # fixture emission and window glass stay out of shared batches
+	return 1
+
 func dynamic(node: Node, school: Node) -> bool:
 	var path := String(school.get_path_to(node))
 	return path.begins_with("Player/") or path.begins_with("Architecture/ClassroomDoor") or path.begins_with("Campus/ServiceEntry/")
@@ -47,8 +60,9 @@ func optimize(school: Node3D) -> void:
 			continue
 		var mesh: Mesh = node.mesh
 		var transform: Transform3D = inverse * node.global_transform
-		var realm_transform: Transform3D = inverse * RealmRules.change_for(node, school) * node.global_transform
-		var category: int = RealmRules.category_for(node, school)
+		# The spirit realm that moved furniture is gone (971f652): both transforms are the same.
+		var realm_transform: Transform3D = transform
+		var category: int = category_for(node, school)
 		if node.material_override is ShaderMaterial:
 			category = 0
 		var override: Material = canonical(node.material_override)
@@ -97,7 +111,7 @@ func optimize(school: Node3D) -> void:
 		for collision in body.get_children():
 			if collision is CollisionShape3D and collision.shape != null and not collision.disabled:
 				var transform: Transform3D = inverse * collision.global_transform
-				var realm_transform: Transform3D = inverse * RealmRules.change_for(collision, school) * collision.global_transform
+				var realm_transform: Transform3D = transform
 				transform.origin -= origin_for(cell)
 				realm_transform.origin -= origin_for(cell)
 				physics_groups[key].shapes.append({"shape": collision.shape, "transform": transform, "realm_transform": realm_transform})

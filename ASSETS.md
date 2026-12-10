@@ -268,6 +268,21 @@ Cảnh `scenes/dream_meadow.tscn`, dựng trong `scripts/meadow/dream_meadow.gd`
 - Đã cân nhắc và loại: Jacaranda Tree (208 MB), các cụm cỏ Grass Medium (hơn 1 triệu đa giác mỗi cụm, không rải nổi cả cánh đồng), "Big T" trên Poly Pizza (hóa ra là một nhân vật, không phải lều xiếc), dây đèn Holiday Lights (tọa độ hỏng, đã xóa).
 
 
+## Tiền truyện: xe buýt về Bến Trầu
+
+- Model: "Generic Town Bus" của own.guest (https://sketchfab.com/own.guest).
+- Nguồn: https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd
+- Giấy phép: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/), bắt buộc ghi công tác giả.
+- Lưu ở `assets/vehicles/town_bus/town_bus.glb`. Đã chỉnh trong Blender: thu nhỏ về 12 m chiều dài, xoay mũi xe về +Z của Godot, đặt bánh xe chạm y = 0. Hình khối và vật liệu giữ nguyên.
+
+## Giấc mơ — Tuấn và Hồng chơi trốn tìm (Đêm 0)
+
+- Model của faizalramlan (https://sketchfab.com/faizalramlan), giấy phép CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/), bắt buộc ghi công tác giả:
+  - "Raju Talking Standing": https://sketchfab.com/3d-models/raju-talking-standing-7bd00a65e8854c20a9aca19d037a6e62 → `assets/characters/students/student_boy.glb`
+  - "Student Green Talking Standing": https://sketchfab.com/3d-models/student-green-talking-standing-0cce7a5612c34caca05b1890f5759dfa → `assets/characters/students/student_girl.glb`
+- Lưu ý: cả hai là avatar Ready Player Me (vật liệu `Wolf3D_*`) gắn khung xương Mixamo. Giấy phép CC-BY ở trên là do tác giả đăng trên Sketchfab, điều khoản gốc của Ready Player Me chưa được kiểm chứng.
+- Đã chỉnh trong Blender: giữ nguyên hình khối và vật liệu, giữ clip `talk` gốc, thêm `idle`, `walk`, `run`, `sit` chuyển từ clip Rocketbox của game (`assets/rocketbox/animations`) sang khung Mixamo.
+
 ## Quicksand — font menu Dream School
 
 - Nguồn: https://github.com/google/fonts/tree/main/ofl/quicksand (bản biến thiên `Quicksand[wght].ttf`, lấy ngày 2026-12-05).

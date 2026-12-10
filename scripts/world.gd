@@ -57,6 +57,7 @@ var progression: Node3D
 var journal: Node
 var soundscape: Node
 var help_panel: PanelContainer
+var key_hints: Control
 var survival: Node3D
 var test_cheats: Node
 var cheat_finish_button: Button
@@ -119,6 +120,9 @@ func _ready() -> void:
 	compact.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	compact.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_node("HUD").get_child(0).add_child(compact)
+	key_hints = preload("res://scripts/key_hints.gd").new()
+	key_hints.setup([["WASD", "Di chuyển"], ["Shift", "Chạy"], ["C", "Cúi"], ["Ctrl", "Đi êm"], ["Space", "Nhảy"], ["E", "Tương tác"], ["F", "Đèn pin"], ["G", "Phấn"], ["Q", "Bỏ đồ"], ["1–6", "Chọn đồ"], ["M", "Bản đồ"], ["J", "Nhật ký"], ["Esc", "Tạm dừng"], ["K", "Hiện/Ẩn khung phím"]])
+	get_node("HUD").get_child(0).add_child(key_hints)
 	for sign in find_children("HideSign", "Label3D", true, false):
 		sign.hide()
 	for child in $Atmosphere.get_children():
@@ -136,6 +140,10 @@ func _ready() -> void:
 	if get_tree().has_meta("night_one"):
 		get_tree().remove_meta("next_survival_run")
 		call_deferred("_begin_night_one")
+	elif get_tree().has_meta("chapter_gate"):
+		get_tree().remove_meta("chapter_gate")
+		get_tree().remove_meta("next_survival_run")
+		call_deferred("_begin_gate")
 	elif get_tree().has_meta("chapter_corridor"):
 		get_tree().remove_meta("next_survival_run")
 		call_deferred("_begin_corridor")
@@ -241,10 +249,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			map_panel.visible = not map_panel.visible
 			player.enabled = (not map_panel.visible or survival.active) and player.health > 0 and not survival.won
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_panel.visible else Input.MOUSE_MODE_CAPTURED
-		if event.keycode == KEY_ESCAPE and not map_panel.visible:
-			paused_by_user = not paused_by_user
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused_by_user else Input.MOUSE_MODE_CAPTURED
+		# Escape with nothing open is left to GameShell's pause menu.
 		if event.keycode == KEY_ESCAPE and map_panel.visible:
+			get_viewport().set_input_as_handled()
 			map_panel.hide()
 			paused_by_user = false
 			player.enabled = player.health > 0
@@ -286,6 +293,8 @@ func _process(delta: float) -> void:
 	notice_label.visible = notice_time > 0 and not environmental_story and not journal.panel_visible() and not progression.panel_visible()
 	interaction_label.visible = not journal.panel_visible() and not progression.panel_visible() and not map_panel.visible
 	help_panel.visible = paused_by_user and not survival.opening.playing
+	# The phone's camera app fills the right edge where the key list sits.
+	key_hints.visible = not survival.opening.playing and not (player.camera_is_phone and player.camera_aiming and player.held_visual.camera_raised())
 	cheat_finish_button.visible = test_cheats.enabled and not survival.finished
 	if player.is_hidden():
 		interaction_label.text = "E · Ra ngoài"
@@ -298,7 +307,7 @@ func _process(delta: float) -> void:
 	# The rescue bar carries its own prompt.
 	if team != null and not team.prompt().is_empty():
 		interaction_label.text = ""
-	if environmental_story and target != null and not player.is_hidden():
+	if environmental_story and target != null and not player.is_hidden() and target.get("keep_interaction_text") != true:
 		interaction_label.text = "E"
 	for light in flicker_lights:
 		if light.visible:
@@ -340,6 +349,14 @@ func _begin_corridor() -> void:
 	survival.start_run(false)
 	survival.begin_midnight()
 	progression.begin_first_chase()
+
+# Test entry (-- --chapter gate): Night 0 from the guard's shout at the chained gate, torch in hand.
+func _begin_gate() -> void:
+	survival.start_run(false)
+	player.global_position = Vector3(1.0, 0.05, 63.0)
+	player.rotation.y = 0.0
+	progression.escape.take_desk_torch()
+	progression.begin_escape()
 
 # Night 1, reached through the school gate after the free morning: the prologue is over, so the
 # campus is open and the guard hunts the group from the first minute.

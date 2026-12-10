@@ -6,6 +6,7 @@ const Batch := preload("res://scripts/town/mesh_batch.gd")
 const Houses := preload("res://scripts/town/town_houses.gd")
 const TEXTURE := "res://assets/polyhaven_town/textures/%s_%s.jpg"
 const SCHOOL_X := 262.0
+const BUS_ROUTE := preload("res://scripts/town/town_arrival.gd")
 # Plastic table sets at the size adults sit at; town_diners seats people on them.
 const CHAIR_SCALE := 0.85
 const CHAIR_OFFSET := 0.7
@@ -778,11 +779,34 @@ func _roadside() -> void:
 	var road: Dictionary = plan.road_named("Đường Đồng Muối")
 	for i in range(6, road.path.size() - 4, 7):
 		for side in [-1.0, 1.0]:
-			var at: Vector2 = road.path[i] + _side(road, i) * side * (road.width * 0.5 + rng.randf_range(3.5, 7.0))
-			if rng.randf() < 0.5:
-				_add_scatter("tree", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.3, 0.42)), _flat(at, plan.FIELD_LEVEL)))
-			else:
-				_add_scatter("tree", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.12, 0.2)), _flat(at, plan.FIELD_LEVEL)))
+			var offset: float = road.width * 0.5 + rng.randf_range(3.5, 7.0)
+			# Same draw order as before (offset, kind, turn, size), so the rest of the town comes out unchanged.
+			var big := rng.randf() < 0.5
+			var turn := Basis(Vector3.UP, rng.randf() * TAU)
+			var size := rng.randf_range(0.3, 0.42) if big else rng.randf_range(0.12, 0.2)
+			# The prologue bus drives this road, so no canopy may reach over its lane.
+			var at: Vector2 = road.path[i] + _side(road, i) * side * maxf(offset, _bus_clearance(size))
+			at = _clear_of_bus(at, size)
+			_add_scatter("tree", Transform3D(turn.scaled(Vector3.ONE * size), _flat(at, plan.FIELD_LEVEL)))
+
+# The prologue bus leaves the road along the school wall and over the field to join the salt road;
+# trees there are pushed back far enough that no branch reaches through its windows.
+func _clear_of_bus(at: Vector2, size: float) -> Vector2:
+	var lane: Array = BUS_ROUTE.LEAD_IN + [BUS_ROUTE.ROUTE[0][1]]
+	# Extra room on this lane: the rounded path cuts inside its corners.
+	var clearance := _bus_clearance(size) + 2.0
+	for i in range(lane.size() - 1):
+		var near := Geometry2D.get_closest_point_to_segment(at, lane[i], lane[i + 1])
+		if at.distance_to(near) < clearance:
+			var away: Vector2 = at - near
+			if away.length() < 0.01:
+				away = (lane[i + 1] - lane[i]).orthogonal()
+			at = near + away.normalized() * clearance
+	return at
+
+# Canopy radius (13.3 m at full size), plus the bus's half width, its keep-right offset and a margin.
+func _bus_clearance(size: float) -> float:
+	return 13.3 * size + 1.25 + 1.6 + 0.6
 
 func _edges() -> void:
 	for road in plan.roads:
