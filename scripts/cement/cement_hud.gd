@@ -9,6 +9,7 @@ var target := Vector3.INF
 var goal: Label
 var hint: Label
 var guard_line: Label
+var camera_line: Label
 var tip: Label
 var tip_time := 0.0
 var fail: ColorRect
@@ -38,6 +39,9 @@ func setup(school: Node3D) -> void:
 	box.add_child(hint)
 	guard_line = _label(14, Color(1, 1, 1))
 	box.add_child(guard_line)
+	camera_line = _label(14, Color(1, 1, 1))
+	camera_line.hide()
+	box.add_child(camera_line)
 	tip = _label(17, Color(1.0, 0.93, 0.78))
 	tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -105,6 +109,12 @@ func show_goal(text: String, help: String, at: Vector3) -> void:
 func show_guard(outside: bool, extra := "") -> void:
 	guard_line.text = ("○ Bác bảo vệ đang tuần ngoài sân" if outside else "● Bác bảo vệ đang tuần trong trường") + extra
 	guard_line.add_theme_color_override("font_color", Color(0.62, 0.9, 0.62) if outside else Color(1.0, 0.62, 0.5))
+
+# The cameras' state under the guard's line; empty hides it (before the first camera is seen).
+func show_cameras(text: String, color: Color) -> void:
+	camera_line.visible = text != ""
+	camera_line.text = text
+	camera_line.add_theme_color_override("font_color", color)
 
 func show_tip(text: String, seconds := 4.5) -> void:
 	tip.text = text

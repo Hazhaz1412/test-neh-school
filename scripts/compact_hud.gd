@@ -96,8 +96,8 @@ func _draw() -> void:
 				name_text += " · 20%"
 			elif kind == "crank":
 				name_text += " · chuột phải để bấm sạc"
-			elif kind == "chalk":
-				name_text += " · giữ / thả"
+			elif kind == "chalk" or kind == "can":
+				name_text += " · giữ chuột trái, thả để ném"
 			elif kind == "axe":
 				name_text += " · chuột trái để bổ"
 			text_at(name_text, start + Vector2(0, -9), ink, 13)
@@ -129,6 +129,10 @@ func _draw_item(kind: String, at: Vector2, color: Color) -> void:
 			draw_rect(Rect2(at - Vector2(6, 2), Vector2(12, 4)), color)
 		"chalk":
 			draw_line(at + Vector2(-7, 8), at + Vector2(7, -8), color, 6)
+		"can":
+			draw_rect(Rect2(at - Vector2(6, 10), Vector2(12, 20)), color, false, 1.5)
+			draw_line(at + Vector2(-6, -6), at + Vector2(6, -6), color, 1.0)
+			draw_line(at + Vector2(-6, 6), at + Vector2(6, 6), color, 1.0)
 		"axe":
 			# Handle on the slant, the head across its top.
 			draw_line(at + Vector2(-9, 12), at + Vector2(6, -9), color, 2.5)

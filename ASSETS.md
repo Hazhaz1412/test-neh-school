@@ -156,6 +156,7 @@ File do người làm game tự thêm vào, **giấy phép chưa xác nhận** (
 - `assets/audio/kitchen/free_stylized_coffee_machine_3d_model.glb` (máy pha espresso): đặt trên bàn pha chế ở Cà Phê Bến Sông (xe cà phê CoffeeCart_01 cũ đã bỏ khỏi cảnh, chỉ còn một quầy). Model có sẵn một tách dính liền ở khay; `bar_counter.gd` (`_strip_cup`) cắt các tam giác của tách đó khi dựng, để chỉ còn ca đong và ly của người chơi dưới vòi.
 - `assets/kitchen/clipboard_with_pen_and_paper_low-poly.glb`: tờ công thức nằm trên bàn, bấm E để camera ghé sát và đọc (chữ vẽ bằng giao diện đè lên).
 - Tiếng máy pha và tiếng rót dùng lại `assets/audio/kitchen/boil_loop.ogg` và `assets/audio/water_leak.wav`, tiếng đặt đồ dùng `can_on_table.ogg`.
+- Đêm 2, hệ thống camera (`scripts/cement/camera_system.gd`) chỉ dùng lại âm có sẵn: lon rỗng rơi là `can_on_table.ogg`, đồng hồ báo thức là `phone_buzz.wav` lặp, cầu dao là `lamp_pop.wav`, phá máy chủ là `chair_impact.wav` và `mirror_crash.wav`, camera báo động là `phone_ding.wav`. Ghế của bảo vệ là `chairDesk.glb` (Kenney, CC0).
 - Chưa dùng: `assets/audio/kitchen/coffee_cup.glb`, `assets/audio/kitchen/italian_coffee_machine.glb` (24 MB, nên xóa nếu không cần), `assets/kitchen/coffee_food_cart.glb`, `assets/kitchen/coffee_shop_cup.glb`.
 - Còn đang dùng hình khối dựng bằng code (chờ model thật): ca đong, ly thủy tinh, muỗng, hũ đường, lon sữa đặc, bình nước, xô đá, chanh, thùng rác, khay. Ưu tiên cao nhất: ca đong.
 
