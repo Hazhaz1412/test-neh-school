@@ -51,8 +51,8 @@ static func underline(width: float) -> ColorRect:
 	line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return line
 
-# Puts a grey stroke behind `control` that turns red while it has focus or the mouse.
-static func paint_behind(control: Control) -> ColorRect:
+# Puts a grey stroke behind `control` that turns `accent` (red unless given) while it has focus or the mouse.
+static func paint_behind(control: Control, accent := RED) -> ColorRect:
 	var rect := stroke(ASH)
 	rect.show_behind_parent = true
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -64,12 +64,12 @@ static func paint_behind(control: Control) -> ColorRect:
 	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		control.add_theme_stylebox_override(state, bare)
 	control.mouse_entered.connect(control.grab_focus)
-	control.focus_entered.connect(func() -> void: rect.color = RED)
+	control.focus_entered.connect(func() -> void: rect.color = accent)
 	control.focus_exited.connect(func() -> void: rect.color = ASH)
 	return rect
 
 # A stroke button in a row of its own, ▶ showing beside it while it is the chosen one.
-static func button(parent: Container, content: String, press: Callable, size: Vector2, font_px: int) -> Button:
+static func button(parent: Container, content: String, press: Callable, size: Vector2, font_px: int, accent := RED) -> Button:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(row)
@@ -87,7 +87,7 @@ static func button(parent: Container, content: String, press: Callable, size: Ve
 	push.add_theme_font_size_override("font_size", font_px)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		push.add_theme_color_override(state, PAPER)
-	paint_behind(push)
+	paint_behind(push, accent)
 	push.focus_entered.connect(func() -> void: arrow.modulate.a = 1.0)
 	push.focus_exited.connect(func() -> void: arrow.modulate.a = 0.0)
 	push.pressed.connect(press)

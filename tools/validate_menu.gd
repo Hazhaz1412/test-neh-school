@@ -20,7 +20,11 @@ func loaded(shell: Node) -> bool:
 	return shell.loading == null
 
 func labels(menu: Control) -> Array:
-	return menu.column.get_children().filter(func(c): return c is Button).map(func(c): return c.text)
+	return buttons(menu).map(func(c): return c.text)
+
+# Brush buttons sit in a row of their own, beside their ▶.
+func buttons(menu: Control) -> Array:
+	return menu.column.find_children("*", "Button", true, false)
 
 func run() -> void:
 	Progress.path = "user://test_progress.cfg"
@@ -31,13 +35,13 @@ func run() -> void:
 	root.add_child(menu)
 	current_scene = menu
 	await process_frame
-	check(not labels(menu).any(func(t): return t.begins_with("Tiếp tục")), "a first launch offers no Continue")
+	check(not labels(menu).any(func(t): return t.begins_with("TIẾP TỤC")), "a first launch offers no Continue")
 	await create_timer(0.8).timeout
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://docs/menu-main.png")
 	menu.show_chapters()
-	var open: Array = menu.column.get_children().filter(func(c): return c is Button and not c.disabled)
+	var open: Array = buttons(menu).filter(func(c): return not c.disabled)
 	# Chapters marked "open" (in development) are always unlocked on top of the rest.
 	var always: int = Progress.CHAPTERS.filter(func(c): return c.get("open", false)).size()
 	check(open.size() == 2 + always, "only the first chapter, the always-open ones and Back are open")
@@ -47,9 +51,9 @@ func run() -> void:
 	Progress.mark("corridor")
 	menu.show_main()
 	await process_frame
-	check(labels(menu)[0].contains("Hành lang đỏ"), "Continue names where the player stopped: " + labels(menu)[0])
+	check(labels(menu)[0].contains("HÀNH LANG ĐỎ"), "Continue names where the player stopped: " + labels(menu)[0])
 	menu.show_chapters()
-	open = menu.column.get_children().filter(func(c): return c is Button and not c.disabled)
+	open = buttons(menu).filter(func(c): return not c.disabled)
 	check(open.size() == 4 + always, "reached chapters are open")
 	menu.show_settings()
 	await process_frame

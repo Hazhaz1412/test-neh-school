@@ -3,6 +3,7 @@ extends Control
 const Progress := preload("res://scripts/game_progress.gd")
 const SettingsCard := preload("res://scripts/settings_panel.gd")
 const Gear := preload("res://scripts/night_gear.gd")
+const Brush := preload("res://scripts/brush_ui.gd")
 const INK := Color(0.24, 0.18, 0.12)
 # Detective look: a deep ink-blue title, the colour of a case file, over the sunlit classroom.
 const TITLE_INK := Color(0.1, 0.2, 0.42)
@@ -74,15 +75,21 @@ func _title(content: String, size_px: int, color: Color) -> Label:
 	column.add_child(label)
 	return label
 
-func _button(content: String, press: Callable, enabled := true) -> Button:
-	var button := Button.new()
-	button.text = content
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(0, 50)
-	button.add_theme_font_size_override("font_size", 20)
-	button.disabled = not enabled
-	button.pressed.connect(press)
-	column.add_child(button)
+# The pause menu's paint-stroke buttons (brush_ui.gd), lit ink blue instead of red. Compact ones
+# keep the long chapter list on screen.
+func _button(content: String, press: Callable, enabled := true, compact := false) -> Button:
+	var size := Vector2(452, 42) if compact else Vector2(452, 54)
+	var button := Brush.button(column, content.to_upper(), press, size, 18 if compact else 26, TITLE_INK)
+	# A long chapter name ends in "…" rather than stretching the stroke over the blackboard.
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.tooltip_text = content
+	if not enabled:
+		button.disabled = true
+		button.focus_mode = Control.FOCUS_NONE
+		# No hover either: the stroke stays grey and no ▶ shows on a locked entry.
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.get_parent().modulate.a = 0.45
 	return button
 
 func show_main() -> void:
@@ -145,7 +152,7 @@ func show_chapters() -> void:
 	for i in range(Progress.CHAPTERS.size()):
 		var chapter: Dictionary = Progress.CHAPTERS[i]
 		var open: bool = Progress.unlocked(i)
-		_button("%s · %s" % [chapter.title, chapter.text] if open else "Chưa mở khóa", Progress.enter.bind(get_tree(), i), open)
+		_button("%s · %s" % [chapter.title, chapter.text] if open else "Chưa mở khóa", Progress.enter.bind(get_tree(), i), open, true)
 	_button("Quay lại", show_singleplayer)
 
 func show_settings() -> void:
