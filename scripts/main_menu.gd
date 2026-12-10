@@ -88,9 +88,8 @@ func _button(content: String, press: Callable, enabled := true) -> Button:
 func show_main() -> void:
 	_clear()
 	_title("BÍ ẨN TRƯỜNG HỌC", 64, TITLE_INK)
-	_title("Những người chưa trở về", 20, INK)
 	var spacer := Control.new()
-	spacer.custom_minimum_size.y = 40
+	spacer.custom_minimum_size.y = 64
 	column.add_child(spacer)
 	var latest: int = Progress.latest()
 	if latest >= 0:
