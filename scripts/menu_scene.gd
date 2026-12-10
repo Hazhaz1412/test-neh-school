@@ -1,11 +1,10 @@
 extends Node3D
 # The menu backdrop: an empty classroom on a sunny afternoon, turned into a detective's case
-# room. Chalk questions on the board, clues pinned to a cork board and tied with red string, and
-# a chess game left unfinished on a desk by the window.
+# room. A clean blackboard, clues pinned to a cork board and tied with red string, and a chess
+# game left unfinished on a desk by the window.
 const Rules := preload("res://scripts/chess/chess_rules.gd")
 const Settings := preload("res://scripts/game_settings.gd")
 const WALL := "res://assets/polyhaven_corridor/textures/%s_diff.jpg"
-const CHALK_FONT := preload("res://assets/fonts/PatrickHand-Regular.ttf")
 const POSITION := "r1bqk2r/ppp2ppp/2n2n2/3pp3/1b1PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 0"
 const EYE := Vector3(2.9, 1.3, 2.9)
 const GAZE := Vector3(-0.9, 0.95, -4.0)
@@ -101,18 +100,6 @@ func _room() -> void:
 	_box(Vector3(5.4, 3.0, -2), Vector3(0.25, 0.6, 14), wall)
 	_box(Vector3(5.4, 1.75, -2), Vector3(0.06, 0.05, 14), _flat(Color(0.96, 0.96, 0.94), 0.4))
 	_box(Vector3(-0.8, 1.7, BACK_WALL), Vector3(6.0, 1.7, 0.06), _flat(Color(0.14, 0.32, 0.24), 0.6))
-	# Hand-written chalk: slightly see-through white, each line a little off level as if by hand.
-	for line in [["VỤ ÁN CHƯA KHÉP LẠI", 2.05, 0.02, 120], ["Ai?  →  Khi nào?  →  Ở đâu?", 1.5, -0.025, 100]]:
-		var chalk := Label3D.new()
-		chalk.text = line[0]
-		chalk.font = CHALK_FONT
-		chalk.font_size = line[3]
-		chalk.pixel_size = 0.0036
-		chalk.modulate = Color(0.96, 0.96, 0.92, 0.85)
-		chalk.shaded = true
-		chalk.position = Vector3(-0.8, line[1], BACK_WALL + 0.05)
-		chalk.rotation.z = line[2]
-		add_child(chalk)
 
 # A cork board beside the blackboard: photos and notes pinned up, joined with red string.
 func _case_board() -> void:
