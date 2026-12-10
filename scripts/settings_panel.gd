@@ -5,6 +5,8 @@ const Brush := preload("res://scripts/brush_ui.gd")
 const QUALITY := ["Nhẹ", "Cân bằng", "Cao"]
 const SWATCHES := [0.02, 0.05, 0.1]
 const FADED := Color(0.62, 0.59, 0.54)
+# Room left round the card when it has to shrink to fit the screen.
+const SCREEN_MARGIN := 24.0
 signal closed
 var swatches: Array[ColorRect] = []
 var brightness: HSlider
@@ -77,6 +79,19 @@ func setup() -> void:
 	column.add_child(gap)
 	Brush.button(column, "XONG", func(): closed.emit(), Vector2(380, 54), 28)
 	_paint(brightness.value)
+
+func _ready() -> void:
+	resized.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
+
+# The card is taller than the 720-high canvas: shrink it about its centre (never grow it) so it
+# stays whole on any window. Callers centre it on screen.
+func _fit() -> void:
+	if size.y <= 0.0:
+		return
+	var room := get_viewport_rect().size - Vector2.ONE * SCREEN_MARGIN * 2.0
+	pivot_offset = size * 0.5
+	scale = Vector2.ONE * minf(1.0, minf(room.x / size.x, room.y / size.y))
 
 func _checkbox(title: String, on: bool) -> CheckBox:
 	var box := CheckBox.new()

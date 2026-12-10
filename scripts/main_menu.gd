@@ -8,6 +8,7 @@ const INK := Color(0.24, 0.18, 0.12)
 # Detective look: a deep ink-blue title, the colour of a case file, over the sunlit classroom.
 const TITLE_INK := Color(0.1, 0.2, 0.42)
 var column: VBoxContainer
+var settings_card: PanelContainer
 var music: AudioStreamPlayer
 
 func _ready() -> void:
@@ -59,6 +60,9 @@ func _clear() -> void:
 	for child in column.get_children():
 		column.remove_child(child)
 		child.queue_free()
+	if settings_card != null:
+		settings_card.queue_free()
+		settings_card = null
 
 func _title(content: String, size_px: int, color: Color) -> Label:
 	var label := Label.new()
@@ -157,7 +161,11 @@ func show_chapters() -> void:
 
 func show_settings() -> void:
 	_clear()
-	var card: PanelContainer = SettingsCard.new()
-	column.add_child(card)
-	card.setup()
-	card.closed.connect(show_main)
+	# Centred on screen, as in the pause menu, so it can shrink to fit (settings_panel.gd).
+	settings_card = SettingsCard.new()
+	add_child(settings_card)
+	settings_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	settings_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	settings_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	settings_card.setup()
+	settings_card.closed.connect(show_main)

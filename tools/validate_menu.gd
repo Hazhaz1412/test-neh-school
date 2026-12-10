@@ -59,7 +59,10 @@ func run() -> void:
 	await process_frame
 	var environment := Environment.new()
 	Settings.track(environment)
-	var card: PanelContainer = menu.column.get_child(0)
+	var card: PanelContainer = menu.settings_card
+	await process_frame
+	var shown := card.get_global_rect()
+	check(Rect2(Vector2.ZERO, menu.get_viewport_rect().size).encloses(shown), "the settings card fits on screen: %s" % shown)
 	card.brightness.value = 2.0
 	# At 2.0 a quarter-grey comes up to 0.4, and white stays white instead of clipping.
 	var curve: Gradient = environment.adjustment_color_correction.gradient
@@ -86,6 +89,9 @@ func run() -> void:
 	var resume: Button = shell.card.find_children("*", "Button", true, false)[0]
 	check(resume.has_focus(), "resume is picked first, for the arrow keys")
 	shell.show_settings()
+	await process_frame
+	var paused_card: Rect2 = shell.card.get_global_rect()
+	check(Rect2(Vector2.ZERO, shell.card.get_viewport_rect().size).encloses(paused_card), "and over the game too: %s" % paused_card)
 	shell._unhandled_input(escape)
 	check(shell.card.name == "PauseCard", "Escape in settings goes back to the pause menu")
 	shell._unhandled_input(escape)
