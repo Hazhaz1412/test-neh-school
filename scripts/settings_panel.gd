@@ -18,7 +18,7 @@ static func frame(panel: PanelContainer) -> VBoxContainer:
 	panel.custom_minimum_size = Vector2(560, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.04, 0.05, 0.97)
-	style.border_color = Color(0.4, 0.1, 0.09)
+	style.border_color = Color(Brush.CREAM, 0.35)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(28)
@@ -121,14 +121,14 @@ func _slider(low: float, high: float, value: float, parent: Control) -> HSlider:
 	slider.step = 0.05
 	slider.value = value
 	slider.custom_minimum_size.y = 26
-	# Dark track, red where it is filled, like the strokes elsewhere.
+	# Dark track, cream where it is filled, like the strokes elsewhere.
 	var track := StyleBoxFlat.new()
 	track.bg_color = Brush.ASH
 	track.set_corner_radius_all(3)
 	track.content_margin_top = 3
 	track.content_margin_bottom = 3
 	var filled := track.duplicate()
-	filled.bg_color = Brush.RED
+	filled.bg_color = Brush.CREAM
 	slider.add_theme_stylebox_override("slider", track)
 	slider.add_theme_stylebox_override("grabber_area", filled)
 	slider.add_theme_stylebox_override("grabber_area_highlight", filled)

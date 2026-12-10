@@ -207,13 +207,13 @@ func _show_loading() -> void:
 	percent = _title("0%", 36)
 	column.add_child(percent)
 
-# Same lettering as the main menu's NEH SCHOOL title.
+# Same cream lettering as the pause and settings titles (brush_ui.gd).
 func _title(content: String, size_px: int) -> Label:
 	var label := Label.new()
 	label.text = content
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", size_px)
-	label.add_theme_color_override("font_color", Color(0.86, 0.14, 0.1))
+	label.add_theme_color_override("font_color", Brush.CREAM)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
 	preload("res://scripts/horror_type.gd").title(label)
