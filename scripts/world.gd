@@ -7,8 +7,6 @@ const CityBuilder := preload("res://scripts/city_backdrop/city_builder.gd")
 const Gear := preload("res://scripts/night_gear.gd")
 const Settings := preload("res://scripts/game_settings.gd")
 const Progress := preload("res://scripts/game_progress.gd")
-const TelescopeStation := preload("res://scripts/telescope/telescope_station.gd")
-const ROOFTOP_TELESCOPE_POS := Vector3(15.5, 11.70, 2.5)
 
 @export_group("Night · guard hunt")
 @export var hunt_enabled := true
@@ -23,6 +21,7 @@ const ROOFTOP_TELESCOPE_POS := Vector3(15.5, 11.70, 2.5)
 
 # Night 1 is hunted by the guard through the whole school.
 var guard_night := false
+var cement_night: Node
 # AI A of Night 1 (hunt_director.gd); its `hunter` is the guard himself.
 var hunt: Node
 # Night 1's four students (hunt_team.gd); null on other nights.
@@ -64,7 +63,6 @@ var test_cheats: Node
 var cheat_finish_button: Button
 var death_panel: ColorRect
 var death_text: Label
-var rooftop_telescope: Node3D
 @onready var player: CharacterBody3D = $Player
 
 func _build_city_backdrop() -> void:
@@ -72,15 +70,6 @@ func _build_city_backdrop() -> void:
 	city.name = "CityBackdrop"
 	add_child(city)
 	CityBuilder.new().build(city, CityPlan.new(CityPlan.layout()))
-
-func _build_rooftop_telescope() -> void:
-	rooftop_telescope = TelescopeStation.new()
-	rooftop_telescope.name = "RooftopTelescopeStation"
-	rooftop_telescope.interactive = false
-	rooftop_telescope.position = ROOFTOP_TELESCOPE_POS
-	rooftop_telescope.rotation_degrees.y = -25.0
-	add_child(rooftop_telescope)
-	rooftop_telescope.setup(get_node("HUD"), player, 1)
 
 func _ready() -> void:
 	preload("res://scripts/campus_fixes.gd").apply(self)
@@ -134,7 +123,6 @@ func _ready() -> void:
 	key_hints = preload("res://scripts/key_hints.gd").new()
 	key_hints.setup([["WASD", "Di chuyển"], ["Shift", "Chạy"], ["C", "Cúi"], ["Ctrl", "Đi êm"], ["Space", "Nhảy"], ["E", "Tương tác"], ["F", "Đèn pin"], ["G", "Phấn"], ["Q", "Bỏ đồ"], ["1–6", "Chọn đồ"], ["M", "Bản đồ"], ["J", "Nhật ký"], ["Esc", "Tạm dừng"], ["K", "Hiện/Ẩn khung phím"]])
 	get_node("HUD").get_child(0).add_child(key_hints)
-	_build_rooftop_telescope()
 	for sign in find_children("HideSign", "Label3D", true, false):
 		sign.hide()
 	for child in $Atmosphere.get_children():
@@ -159,6 +147,9 @@ func _ready() -> void:
 	elif get_tree().has_meta("chapter_corridor"):
 		get_tree().remove_meta("next_survival_run")
 		call_deferred("_begin_corridor")
+	elif get_tree().has_meta("cement_night"):
+		get_tree().remove_meta("next_survival_run")
+		call_deferred("_begin_cement_night")
 	elif bool(get_tree().get_meta("next_survival_run", false)):
 		get_tree().remove_meta("next_survival_run")
 		survival.call_deferred("start_run")
@@ -228,8 +219,6 @@ func _label(parent: Node, pos: Vector2, size: int, color: Color) -> Label:
 	return label
 
 func _unhandled_input(event: InputEvent) -> void:
-	if rooftop_telescope != null and rooftop_telescope.is_open():
-		return
 	if survival.opening.playing or journal != null and journal.panel_visible() or progression != null and progression.panel_visible():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -320,8 +309,6 @@ func _process(delta: float) -> void:
 		interaction_label.text = ""
 	if environmental_story and target != null and not player.is_hidden() and target.get("keep_interaction_text") != true:
 		interaction_label.text = "E"
-	if interaction_label.text.is_empty() and rooftop_telescope != null and simulation_active() and not player.is_hidden():
-		interaction_label.text = rooftop_telescope.prompt_for(player.global_position)
 	for light in flicker_lights:
 		if light.visible:
 			light.light_energy = flicker_energy(light)
@@ -373,6 +360,13 @@ func _begin_gate() -> void:
 
 # Night 1, reached through the school gate after the free morning: the prologue is over, so the
 # campus is open and the guard hunts the group from the first minute.
+func _begin_cement_night() -> void:
+	Progress.mark("cement")
+	survival.start_run(false)
+	cement_night = preload("res://scripts/cement/cement_night.gd").new()
+	add_child(cement_night)
+	cement_night.setup(self)
+
 func _begin_night_one() -> void:
 	Progress.mark("night1")
 	guard_night = true

@@ -96,7 +96,9 @@ const PHOTO_COST := 20.0
 const BATTERY_RECHARGE := 50.0
 const CHALK_CHARGE_SECONDS := 1.5
 const CHALK_MAX_RANGE_MULTIPLIER := 5.0
-const ITEM_NAMES := {"torch": "Đèn pin", "crank": "Đèn bấm tay", "camera": "Máy ảnh", "battery": "Pin", "medicine": "Sơ cứu", "chalk": "Phấn", "medal": "Huy chương mạ"}
+const ITEM_NAMES := {"torch": "Đèn pin", "crank": "Đèn bấm tay", "camera": "Máy ảnh", "battery": "Pin", "medicine": "Sơ cứu", "chalk": "Phấn", "medal": "Huy chương mạ", "axe": "Cây rìu", "can": "Lon rỗng"}
+# Held and let go to throw: a decoy where it lands (chalk on Night 1, empty cans on Night 2).
+const THROWN := ["chalk", "can"]
 var inventory: Array[String] = ["torch", "camera", "chalk", "chalk", "chalk", ""]
 # Night 0: Peter photographs with his own phone; it works exactly like the camera (Night 1 keeps the camera).
 var camera_is_phone := false
@@ -223,7 +225,14 @@ func use_selected_item() -> bool:
 			return true
 		"camera":
 			return take_photo()
-		"chalk":
+		"axe":
+			# Only the cement chapter hands one out (scripts/cement/cement_wall.gd).
+			var night: Node = get_parent().get("cement_night")
+			if night == null or not night.wall.swing():
+				return false
+			night.cameras.axe_swung()
+			return true
+		"chalk", "can":
 			return begin_chalk_charge("mouse")
 		"battery":
 			if battery >= 100:
@@ -267,7 +276,7 @@ func take_photo() -> bool:
 	return true
 
 func drop_selected_item() -> bool:
-	if not can_use_item() or is_hidden() or selected_item().is_empty():
+	if not can_use_item() or is_hidden() or selected_item().is_empty() or selected_item() in ["axe", "can"]:
 		return false
 	# A floor ray keeps dropped items reachable and out of walls/closed doors.
 	var forward := -global_basis.z
@@ -391,8 +400,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				var pickup := is_pickup(target)
 				if target.interact(self) and pickup:
 					held_visual.grab_with_right_hand()
-			elif get_parent().get("rooftop_telescope") != null:
-				get_parent().rooftop_telescope.interact_nearest(global_position)
 
 func _physics_process(delta: float) -> void:
 	tick_chalk_charge(delta)
@@ -699,7 +706,7 @@ func cancel_chalk_charge() -> void:
 func begin_chalk_charge(source: String) -> bool:
 	if get_parent().progression != null and get_parent().progression.tutorial_active():
 		return false
-	if chalk_charging or selected_item() != "chalk" or not can_use_item() or is_hidden() or not get_parent().night_hunt():
+	if chalk_charging or not selected_item() in THROWN or not can_use_item() or is_hidden() or not throwing_allowed():
 		return false
 	chalk_charging = true
 	chalk_charge_source = source
@@ -709,7 +716,7 @@ func begin_chalk_charge(source: String) -> bool:
 func tick_chalk_charge(delta: float) -> void:
 	if not chalk_charging:
 		return
-	if selected_item() != "chalk" or not can_use_item() or is_hidden() or not get_parent().night_hunt():
+	if not selected_item() in THROWN or not can_use_item() or is_hidden() or not throwing_allowed():
 		cancel_chalk_charge()
 		return
 	chalk_charge_time = minf(CHALK_CHARGE_SECONDS, chalk_charge_time + delta)
@@ -728,10 +735,12 @@ func _notification(what: int) -> void:
 func throw_chalk(charge := 0.0) -> bool:
 	if get_parent().progression != null and get_parent().progression.tutorial_active():
 		return false
-	if chalk <= 0 or is_hidden() or not get_parent().night_hunt() or not can_use_item():
+	var kind: String = selected_item() if selected_item() in THROWN else "chalk"
+	if not inventory.has(kind) or is_hidden() or not throwing_allowed() or not can_use_item():
 		return false
 	var decoy: CharacterBody3D = preload("res://scripts/chalk_decoy.gd").new()
 	decoy.world = get_parent()
+	decoy.kind = kind
 	# Start at the camera; continuous motion resolves the first wall impact.
 	decoy.position = camera.global_position
 	var initial := -camera.global_basis.z * 10 + Vector3.UP * 2
@@ -739,10 +748,14 @@ func throw_chalk(charge := 0.0) -> bool:
 	# Keep the vertical arc/airtime at a given aim; horizontal reach grows up to 5x.
 	decoy.velocity = Vector3(initial.x * multiplier, initial.y, initial.z * multiplier)
 	get_parent().survival.add_child(decoy)
-	var slot := selected_slot if selected_item() == "chalk" else inventory.find("chalk")
+	var slot := selected_slot if selected_item() == kind else inventory.find(kind)
 	inventory[slot] = ""
 	cancel_chalk_charge()
 	return true
+
+# Night 1's hunt, and Night 2 (cement chapter) for its empty cans.
+func throwing_allowed() -> bool:
+	return get_parent().night_hunt() or get_parent().get("cement_night") != null
 
 func reset_survival() -> void:
 	cancel_chalk_charge()
