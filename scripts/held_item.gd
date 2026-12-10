@@ -18,7 +18,7 @@ const HAND_REACH := Vector3(-0.02, -0.04, -0.12)
 # the camera and the box are cradled, small things pinched.
 const HOLD_POSES := {
 	"torch": "hold_torch", "crank": "hold",
-	"camera": "hold_camera", "medicine": "hold_camera",
+	"camera": "hold_camera", "medicine": "hold_camera", "phone": "hold_phone",
 	"battery": "hold_small", "chalk": "hold_small", "medal": "hold_small",
 }
 # Item origin relative to the pose's anchor (see first_person_arms.gd), in this
@@ -27,7 +27,7 @@ const GRIP_OFFSETS := {
 	"torch": Vector3.ZERO, # Laid along the fist instead, see ALONG_FIST.
 	"camera": Vector3(-0.08, -0.04, -0.02), # Right hand on the grip side.
 	"medicine": Vector3(-0.07, -0.04, 0.0), # Hand on the box's right edge.
-	"crank": Vector3.ZERO, "battery": Vector3.ZERO, "chalk": Vector3.ZERO, "medal": Vector3.ZERO,
+	"phone": Vector3.ZERO, "crank": Vector3.ZERO, "battery": Vector3.ZERO, "chalk": Vector3.ZERO, "medal": Vector3.ZERO,
 }
 # Items laid across the palm (heel to index knuckle, tip forward, top towards
 # the thumb) rather than kept at their tuned facing. "point" is the spot on the
@@ -58,6 +58,47 @@ static func camera_model() -> Node3D:
 	for mesh in source.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return pivot
+
+# Peter's phone for Night 0, shown in place of the camera model: no brand, the screen towards him.
+static func phone_model() -> Node3D:
+	var phone := Node3D.new()
+	phone.name = "Phone"
+	var body := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(0.074, 0.152, 0.009)
+	body.mesh = slab
+	var case := StandardMaterial3D.new()
+	case.albedo_color = Color(0.09, 0.1, 0.12)
+	body.material_override = case
+	phone.add_child(body)
+	var screen := MeshInstance3D.new()
+	var glass := QuadMesh.new()
+	glass.size = Vector2(0.068, 0.144)
+	screen.mesh = glass
+	screen.position.z = 0.0047
+	var lit := StandardMaterial3D.new()
+	# The lock screen, dimmed: a dark wallpaper, not a blank white card.
+	lit.albedo_color = Color(0.03, 0.04, 0.08)
+	lit.emission_enabled = true
+	lit.emission = Color(0.07, 0.08, 0.16)
+	screen.material_override = lit
+	phone.add_child(screen)
+	var lens := MeshInstance3D.new()
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.007
+	ring.bottom_radius = 0.007
+	ring.height = 0.003
+	lens.mesh = ring
+	lens.rotation.x = PI / 2
+	lens.position = Vector3(-0.022, 0.058, -0.006)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.02, 0.02, 0.025)
+	black.metallic = 0.6
+	lens.material_override = black
+	phone.add_child(lens)
+	for mesh in phone.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return phone
 
 static func torch_model() -> Node3D:
 	var pivot := Node3D.new()
@@ -104,6 +145,7 @@ func _ready() -> void:
 	arms.animation.animation_finished.connect(_on_arms_clip_finished)
 	models["camera"] = camera_model()
 	models["camera"].rotation.y = -0.28
+	models["phone"] = phone_model()
 	models["torch"] = torch_model()
 	player.flashlight.light_cull_mask &= ~HELD_LAYER
 	for kind in ["battery", "medicine", "chalk", "medal", "crank"]:
@@ -133,9 +175,11 @@ func _process(delta: float) -> void:
 	# At the eye the viewfinder replaces the hands and camera; as the head turns back (right mouse,
 	# hands empty or holding anything but the camera) the hands sink out of view.
 	visible = player.enabled and not player.seized and player.health > 0 and not player.is_hidden() and not world.survival.opening.playing and not world.survival.finished and not camera_raised() and player.look_back_eased < 0.3
-	if kind != shown_kind:
+	# Night 0's camera is Peter's phone: its own model and grip.
+	var model_kind := "phone" if kind == "camera" and player.camera_is_phone else kind
+	if model_kind != shown_kind:
 		# Switching slots puts the finger gun away too.
-		shown_kind = kind
+		shown_kind = model_kind
 		raise = 0.0
 		_restore_item()
 	if not world.simulation_active():
@@ -237,9 +281,22 @@ func _hold(kind: String) -> void:
 	var hand: Transform3D = arms.bone_transform_in(self, "hand.R")
 	var anchor: Vector3 = arms.anchor_in(self) + GRIP_OFFSETS[kind]
 	var held := Transform3D(item_facing[kind], anchor)
-	if ALONG_FIST.has(kind):
+	if kind == "phone":
+		held = _phone_in_palm()
+	elif ALONG_FIST.has(kind):
 		var axes: Array[Vector3] = arms.grip_axes_in(self)
 		var fit: Dictionary = ALONG_FIST[kind]
 		var facing := Basis.looking_at(axes[0], axes[2])
 		held = Transform3D(facing, anchor + axes[1] * fit.depth - facing * fit.point)
 	models[kind].transform = hand.affine_inverse() * held
+
+# Where the phone goes is tuned by hand in Blender (tools/blender/tune_phone.py) and comes with
+# the arms as the PhoneSocket node on the hand bone.
+func _phone_in_palm() -> Transform3D:
+	var socket: Node3D = arms.find_child("PhoneSocket", true, false)
+	assert(socket != null and socket.get_parent() is BoneAttachment3D, "arms_rig.glb is missing its PhoneSocket")
+	# Read the bone directly: the attachment only catches up with the pose a frame later.
+	var bone: String = socket.get_parent().bone_name
+	# glTF turns a Blender object's Z-up frame Y-up: the phone's up (Blender +Y) arrives as -Z and its
+	# screen (Blender +Z) as +Y, so turn back to the phone model's Y up, Z out of the screen.
+	return arms.bone_transform_in(self, bone) * socket.transform * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO)

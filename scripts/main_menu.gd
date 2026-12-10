@@ -44,7 +44,11 @@ func _ready() -> void:
 	show_main()
 	# Testing a build: NEH-School -- --chapter home
 	var asked := OS.get_cmdline_user_args()
-	if asked.size() == 2 and asked[0] == "--chapter" and Progress.index_of(asked[1]) >= 0:
+	# Test only, never in the chapter list: Night 0 straight at the chained gate (-- --chapter gate).
+	if asked.size() == 2 and asked[0] == "--chapter" and asked[1] == "gate":
+		get_tree().set_meta("chapter_gate", true)
+		Progress.enter.call_deferred(get_tree(), Progress.index_of("night0"))
+	elif asked.size() == 2 and asked[0] == "--chapter" and Progress.index_of(asked[1]) >= 0:
 		Progress.enter.call_deferred(get_tree(), Progress.index_of(asked[1]))
 
 func _clear() -> void:
@@ -85,10 +89,35 @@ func show_main() -> void:
 	var latest: int = Progress.latest()
 	if latest >= 0:
 		_button("Tiếp tục · " + Progress.CHAPTERS[latest].title, Progress.enter.bind(get_tree(), latest))
-	_button("Chơi mới", _ask_new_game)
-	_button("Chọn chương", show_chapters)
+	_button("Chơi đơn", show_singleplayer)
+	_button("Chơi mạng", show_multiplayer)
+	_button("Cửa hàng", show_shop)
 	_button("Cài đặt", show_settings)
 	_button("Thoát", get_tree().quit)
+
+func show_singleplayer() -> void:
+	_clear()
+	_title("Chơi đơn", 44, TITLE_RED)
+	_button("Chơi mới", _ask_new_game)
+	_button("Chọn chương", show_chapters)
+	_button("Quay lại", show_main)
+
+# Room flow has no backend yet, so its buttons stay disabled.
+func show_multiplayer() -> void:
+	_clear()
+	_title("Chơi mạng", 44, TITLE_RED)
+	_button("Tạo phòng", show_multiplayer, false)
+	_button("Tìm phòng", show_multiplayer, false)
+	_button("Quay lại", show_main)
+
+# shortcut: placeholder entries until the shop UI is built, then open it from here.
+func show_shop() -> void:
+	_clear()
+	_title("Cửa hàng", 44, TITLE_RED)
+	_button("Skin nhân vật", show_shop, false)
+	_button("Skin đã có", show_shop, false)
+	_button("Xem trước skin", show_shop, false)
+	_button("Quay lại", show_main)
 
 func _ask_new_game() -> void:
 	if Progress.furthest() < 0:
@@ -98,7 +127,7 @@ func _ask_new_game() -> void:
 	_title("Chơi lại từ đầu?", 40, TITLE_RED)
 	_title("Tiến trình, tiền và đồ đã mua sẽ bị xóa.", 18, INK)
 	_button("Xóa và chơi mới", start_new_game)
-	_button("Thôi", show_main)
+	_button("Thôi", show_singleplayer)
 
 func start_new_game() -> void:
 	Progress.wipe()
@@ -112,11 +141,11 @@ func show_chapters() -> void:
 		var chapter: Dictionary = Progress.CHAPTERS[i]
 		var open: bool = Progress.unlocked(i)
 		_button("%s · %s" % [chapter.title, chapter.text] if open else "Chưa mở khóa", Progress.enter.bind(get_tree(), i), open)
-	_button("Quay lại", show_main)
+	_button("Quay lại", show_singleplayer)
 
 func show_settings() -> void:
 	_clear()
 	var card: PanelContainer = SettingsCard.new()
 	column.add_child(card)
-	card.setup(false)
+	card.setup()
 	card.closed.connect(show_main)

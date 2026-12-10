@@ -33,8 +33,18 @@ func _ready() -> void:
 	# Mười Gió's porch must be known before the street is built, so its gate is left out.
 	preload("res://scripts/town/muoi_gio.gd").reserve(plan)
 	builder.build(self, plan)
+	# The prologue only rides through the streets on the bus; the day's systems stay off.
+	if get_tree().has_meta("prologue"):
+		var arrival: Node3D = preload("res://scripts/town/town_arrival.gd").new()
+		add_child(arrival)
+		arrival.setup(self)
+		return
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	# Added before the HUD so the paper map covers it.
+	var key_hints := preload("res://scripts/key_hints.gd").new()
+	layer.add_child(key_hints)
+	key_hints.setup([["WASD", "Di chuyển / lái xe"], ["Shift", "Chạy"], ["E", "Tương tác"], ["F", "Lên / xuống xe"], ["Space", "Phanh"], ["H", "Bấm còi"], ["V", "Đổi góc nhìn"], ["M", "Bản đồ"], ["Esc", "Tạm dừng"], ["K", "Hiện/Ẩn khung phím"]])
 	hud = preload("res://scripts/town/town_hud.gd").new()
 	layer.add_child(hud)
 	hud.setup(self)
@@ -175,6 +185,8 @@ func hub_state() -> Dictionary:
 	return {"evidence": [], "stage": "DAY_FREE"}
 
 func _unhandled_input(event: InputEvent) -> void:
+	if story == null:
+		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		if event is InputEventMouseButton and event.pressed and not ending and not story.talking_now():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -183,8 +195,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_M:
 			if not ending and not story.talking_now():
 				hud.map_open = not hud.map_open
-		KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _process(delta: float) -> void:
 	if story == null or player == null or ending:

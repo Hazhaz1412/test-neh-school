@@ -63,13 +63,13 @@ func begin_prologue() -> void:
 	world.goal.text = "Lên lầu đi ngủ"
 	if OS.get_cmdline_args().has("--script"):
 		return
-	world.show_card("Số 14, Hẻm 31 · Khu phố Bến Trầu\nThứ Sáu · 19:40")
+	world.show_card("Số 14, Hẻm 31 · Bến Trầu\nThứ Sáu · 19:40")
 	await get_tree().create_timer(2.6).timeout
 	await create_tween().tween_property(world.fade, "modulate:a", 0.0, 1.2).finished
 	world.fade.hide()
 	world.player.enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	world.think("Tuần đầu ở căn nhà này. Mai mới bắt đầu tìm hiểu Trường NEH.")
+	world.think("Vẫn là căn nhà cũ... Lên lầu ngủ sớm thôi.")
 
 # The night at the school that follows is a dream; it opens as Night 0 always has.
 func _sleep_into_dream() -> void:
@@ -78,7 +78,7 @@ func _sleep_into_dream() -> void:
 	world.fade.show()
 	world.fade.modulate.a = 0.0
 	await create_tween().tween_property(world.fade, "modulate:a", 1.0, 1.4).finished
-	world.show_card("Đêm đầu tiên ở căn nhà mới")
+	world.show_card("Đêm đó, Peter lại mơ thấy NEH.")
 	await get_tree().create_timer(2.2).timeout
 	get_tree().change_scene_to_file("res://scenes/school_runtime.tscn")
 
@@ -102,10 +102,11 @@ func wake() -> void:
 	world.fade.hide()
 	world.player.enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	world.think("Ah... Sau ngần ấy năm thì giấc mơ đó vẫn luôn quay lại ám ảnh mình.", 5.0)
-	await get_tree().create_timer(5.4).timeout
+	for line in ["Lại là NEH... lại là cái cài tóc đó.", "An... Hồi đó mình đã thấy hết. Vậy mà mình chỉ biết đứng im.", "Lần này mình sẽ không im lặng nữa. Phải tìm cho ra bằng chứng."]:
+		world.think(line, 4.2)
+		await get_tree().create_timer(4.6).timeout
 	if step == "hungry":
-		world.think("Có lẽ là mình sẽ đi kiếm gì đó ăn vậy.")
+		world.think("Nhưng trước hết... kiếm gì đó ăn đã.")
 
 # The first thing after waking is breakfast (home_kitchen.gd); only then does the street open up.
 func start_cooking() -> void:

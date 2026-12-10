@@ -89,8 +89,7 @@ func fixture(pos: Vector3, powered := false) -> void:
 	if not powered:
 		light.set_meta("flicker", true)
 
-# Realistic Poly Haven (CC0) replacements. Pivot names keep the desk/chair prefix
-# because realm_prop_rules.gd picks which furniture floats by that prefix.
+# Realistic Poly Haven (CC0) replacements.
 const REALISTIC_PROPS := {
 	"desk": "SchoolDesk_01",
 	"chair": "SchoolChair_01",
@@ -647,17 +646,92 @@ func furnish_restroom(x: float, z: float, width: float, depth: float) -> void:
 		prop_model("res://assets/home/toilet.glb", "Toilet", Vector3(right - 0.45, 0, pz), 0.78, -PI / 2)
 		sign_text(architecture, str(i + 1), Vector3(right - stall_depth - 0.03, 1.75, pz), -PI / 2, 22, Color(0.85, 0.88, 0.86))
 	box(architecture, "StallHeaderRail", Vector3(right - stall_depth, 2.0, first + stall_width * 3), Vector3(0.06, 0.06, stall_width * 6), dark_mat, false)
-	# Washbasins on a tiled counter along the west wall, under where the mirror hangs.
-	var counter := material(Color(0.70, 0.72, 0.70))
-	counter.roughness = 0.3
-	box(architecture, "BasinCounter", Vector3(left + 0.42, 0.82, z + 1.2), Vector3(0.62, 0.08, 6.4), counter)
-	box(architecture, "BasinCounterFront", Vector3(left + 0.70, 0.55, z + 1.2), Vector3(0.05, 0.5, 6.4), wall_tiles, false)
-	for i in range(4):
-		var bz: float = z + 1.2 + (i - 1.5) * 1.5
-		prop_model("res://assets/home/basin.glb", "Basin", Vector3(left + 0.40, 0.86, bz), 0.22, PI / 2, false)
-		box(furniture, "Faucet", Vector3(left + 0.18, 1.02, bz), Vector3(0.05, 0.2, 0.05), material(Color(0.7, 0.72, 0.74)), false)
-		box(furniture, "FaucetSpout", Vector3(left + 0.26, 1.10, bz), Vector3(0.16, 0.035, 0.035), material(Color(0.7, 0.72, 0.74)), false)
+	furnish_washbasins(left, z + 1.2, wall_tiles)
 	sign_text(architecture, "GIỮ GÌN VỆ SINH CHUNG", Vector3(x, 2.35, back - 0.2), PI, 22, Color(0.30, 0.42, 0.44))
+
+# Four washbasins on a concrete counter along the west wall, the kind every Vietnamese school
+# has: a tiled slab on tiled piers, ceramic bowls set into it, lever taps and grey PVC traps
+# underneath. The counter is built round the bowl openings so the bowls show real depth.
+# restroom_scene.gd hangs the mirrors over these basins and sprays water from the third tap.
+func furnish_washbasins(left: float, cz: float, wall_tiles: Material) -> void:
+	const TOP := 0.86
+	const HOLE_X := 0.45 # bowl centre, from the wall
+	const HX := 0.16
+	const HZ := 0.23
+	const HALF := 3.2
+	var slab := material(Color(0.70, 0.72, 0.70))
+	slab.roughness = 0.3
+	var ceramic := material(Color(0.93, 0.94, 0.92))
+	ceramic.roughness = 0.12
+	var bowl_glaze := ceramic.duplicate() as StandardMaterial3D
+	bowl_glaze.cull_mode = BaseMaterial3D.CULL_DISABLED # the bowl is seen from inside
+	# The torch shadow map is too coarse for the counter lip: it cuts a jagged band into the bowl.
+	bowl_glaze.disable_receive_shadows = true
+	var chrome := material(Color(0.78, 0.80, 0.82))
+	chrome.metallic = 0.9
+	chrome.roughness = 0.22
+	var pvc := material(Color(0.55, 0.57, 0.58))
+	pvc.roughness = 0.6
+	var dark := material(Color(0.12, 0.13, 0.13))
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 1.0
+	bowl.bottom_radius = 0.5
+	bowl.height = 1.0
+	bowl.cap_top = false
+	bowl.radial_segments = 24
+	bowl.rings = 1
+	var rod := CylinderMesh.new()
+	rod.top_radius = 1.0
+	rod.bottom_radius = 1.0
+	rod.height = 1.0
+	rod.radial_segments = 12
+	rod.rings = 1
+	var across := Basis(Vector3.BACK, -PI / 2) # a rod lying along +x, away from the wall
+	var x := func(offset: float) -> float: return left + offset
+	var basins: Array[float] = []
+	for i in range(4): basins.append(cz + (i - 1.5) * 1.5)
+	# Slab: full-length strips behind and in front of the bowls, filled in between them.
+	box(architecture, "BasinCounter", Vector3(x.call(0.205), TOP - 0.04, cz), Vector3(0.17, 0.08, HALF * 2), slab)
+	box(architecture, "BasinCounter", Vector3(x.call(0.665), TOP - 0.04, cz), Vector3(0.11, 0.08, HALF * 2), slab)
+	var from := cz - HALF
+	for bz in basins + [cz + HALF + HZ]:
+		var to: float = bz - HZ
+		box(architecture, "BasinCounter", Vector3(x.call(HOLE_X), TOP - 0.04, (from + to) * 0.5), Vector3(HX * 2, 0.08, to - from), slab)
+		from = bz + HZ
+	box(architecture, "BasinCounterApron", Vector3(x.call(0.735), TOP - 0.07, cz), Vector3(0.03, 0.14, HALF * 2), wall_tiles, false)
+	for pz in [cz - HALF + 0.08, cz + HALF - 0.08, basins[0] + 0.75, basins[1] + 0.75, basins[2] + 0.75]:
+		box(architecture, "BasinPier", Vector3(x.call(0.40), (TOP - 0.08) * 0.5, pz), Vector3(0.52, TOP - 0.08, 0.12), wall_tiles, false)
+	for i in range(basins.size()):
+		var bz := basins[i]
+		# Bowl, its glazed lip and the drain.
+		shaped(furniture, "Basin", bowl, bowl_glaze, Vector3(x.call(HOLE_X), TOP - 0.08, bz), Basis.from_scale(Vector3(0.25, 0.16, 0.34)))
+		for side in [-1, 1]:
+			box(furniture, "BasinRim", Vector3(x.call(HOLE_X + side * (HX + 0.015)), TOP + 0.006, bz), Vector3(0.03, 0.012, HZ * 2 + 0.06), ceramic, false)
+			box(furniture, "BasinRim", Vector3(x.call(HOLE_X), TOP + 0.006, bz + side * (HZ + 0.015)), Vector3(HX * 2, 0.012, 0.03), ceramic, false)
+		shaped(furniture, "BasinDrain", rod, dark, Vector3(x.call(HOLE_X), TOP - 0.157, bz), Basis.from_scale(Vector3(0.025, 0.004, 0.025)))
+		# Lever tap on the back strip; its spout ends over the bowl.
+		shaped(furniture, "FaucetBase", rod, chrome, Vector3(x.call(0.20), TOP + 0.015, bz), Basis.from_scale(Vector3(0.028, 0.03, 0.028)))
+		shaped(furniture, "Faucet", rod, chrome, Vector3(x.call(0.20), TOP + 0.11, bz), Basis.from_scale(Vector3(0.017, 0.16, 0.017)))
+		shaped(furniture, "FaucetSpout", rod, chrome, Vector3(x.call(0.275), TOP + 0.175, bz), across * Basis.from_scale(Vector3(0.012, 0.15, 0.012)))
+		shaped(furniture, "FaucetNozzle", rod, chrome, Vector3(x.call(0.34), TOP + 0.16, bz), Basis.from_scale(Vector3(0.014, 0.03, 0.014)))
+		shaped(furniture, "FaucetLever", rod, chrome, Vector3(x.call(0.17), TOP + 0.20, bz), Basis(Vector3.BACK, PI / 2 + 0.3) * Basis.from_scale(Vector3(0.008, 0.07, 0.008)))
+		# Under the counter: drain pipe and trap into the wall, the supply valve and its hose.
+		shaped(furniture, "BasinDrainPipe", rod, pvc, Vector3(x.call(HOLE_X), TOP - 0.28, bz), Basis.from_scale(Vector3(0.022, 0.24, 0.022)))
+		shaped(furniture, "BasinTrap", rod, pvc, Vector3(x.call(0.30), TOP - 0.40, bz), across * Basis.from_scale(Vector3(0.022, 0.30, 0.022)))
+		shaped(furniture, "BasinTrapCollar", rod, pvc, Vector3(x.call(0.165), TOP - 0.40, bz), across * Basis.from_scale(Vector3(0.036, 0.02, 0.036)))
+		shaped(furniture, "AngleValve", rod, chrome, Vector3(x.call(0.185), TOP - 0.24, bz - 0.12), across * Basis.from_scale(Vector3(0.014, 0.06, 0.014)))
+		shaped(furniture, "SupplyHose", rod, chrome, Vector3(x.call(0.21), TOP - 0.16, bz - 0.12), Basis.from_scale(Vector3(0.006, 0.16, 0.006)))
+	# Soap left on the counter by the two end basins.
+	box(furniture, "Soap", Vector3(x.call(0.21), TOP + 0.0125, basins[0] + 0.34), Vector3(0.06, 0.025, 0.09), material(Color(0.62, 0.80, 0.62)), false)
+	box(furniture, "Soap", Vector3(x.call(0.21), TOP + 0.0125, basins[3] - 0.34), Vector3(0.06, 0.025, 0.09), material(Color(0.92, 0.72, 0.76)), false)
+
+func shaped(parent: Node, label: String, mesh: Mesh, mat: Material, pos: Vector3, basis: Basis) -> Node3D:
+	var node := MeshInstance3D.new()
+	add(parent, node, label)
+	node.mesh = mesh
+	node.material_override = mat
+	node.transform = Transform3D(basis, pos + Vector3(0, elevation, 0))
+	return node
 
 func prop_model(path: String, label: String, pos: Vector3, height: float, yaw := 0.0, solid := true) -> Node3D:
 	var pivot := Node3D.new()
