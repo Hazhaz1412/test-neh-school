@@ -15,6 +15,8 @@ const GardenShed := preload("res://scripts/cement/garden_shed.gd")
 const CementWall := preload("res://scripts/cement/cement_wall.gd")
 const CementSafe := preload("res://scripts/cement/cement_safe.gd")
 const ChapterEnd := preload("res://scripts/cement/chapter_end.gd")
+const PrincipalComputer := preload("res://scripts/cement/principal_computer.gd")
+const CameraSystem := preload("res://scripts/cement/camera_system.gd")
 const START := Vector3(12, 0.05, 75.2)
 # 22:30 to 06:00 at 4 real seconds per game minute.
 const SECONDS_PER_MINUTE := 4.0
@@ -36,6 +38,8 @@ const FAIL_SECONDS := 2.4
 const HEAR_WALL_OUTSIDE := 22.0
 # A wall half broken is seen from this close, if nothing is in the way.
 const SEE_WALL := 9.0
+# Noises that are not the player's own (a thrown can, the alarm clock): the guards go and look.
+const DECOYS := ["can", "alarm"]
 # The axe's place in the bag: the second slot (key 2).
 const AXE_SLOT := 1
 const WALL_LOOK := Vector3(-33.0, 0.05, -40.4)
@@ -79,6 +83,10 @@ var then_texture: Texture2D
 var shed: Node
 var wall: Node
 var safe_part: Node
+# The security cameras, the camera room and its guard (camera_system.gd).
+var cameras: Node
+# The computer on the principal's desk (principal_computer.gd, principal_pc.gd).
+var computer: Node
 # He heard the axe and is on his way to look.
 var wall_alarm := false
 # The chapter's last screen, once the photo has been looked at and put away.
@@ -100,7 +108,7 @@ func setup(school: Node3D) -> void:
 	guard.setup(world)
 	guard.caught.connect(_on_caught)
 	guard.went_out.connect(func() -> void: hud.show_tip("Bác bảo vệ ra sân rồi · phá tường ngay!" if step() == 5 else "Bác bảo vệ vừa ra sân tuần tra"))
-	guard.came_in.connect(func() -> void: hud.show_tip("Bác đã vào trong · bức tường đục dở sẽ bị phát hiện khi bác đi ngang!" if step() == 5 and wall.damaged() else "Bác bảo vệ đã vào lại trong trường", 5.0))
+	guard.came_in.connect(func() -> void: hud.show_tip("Bác đã vào trong · đi ngang mà thấy bức tường đục dở thì bác sẽ tuần tra gắt hơn!" if step() == 5 and wall.damaged() else "Bác bảo vệ đã vào lại trong trường", 5.0))
 	_build_save_room()
 	old_photo = OldPhoto.new()
 	world.add_child(old_photo)
@@ -127,6 +135,14 @@ func setup(school: Node3D) -> void:
 	safe_part.setup(self, world)
 	safe_part.opened.connect(func() -> void: hud.show_tip("Két sắt đã mở", 3.0))
 	safe_part.photo_taken.connect(func() -> void: _save("Tấm ảnh trong két sắt"))
+	computer = PrincipalComputer.new()
+	add_child(computer)
+	computer.setup(self, world)
+	cameras = CameraSystem.new()
+	add_child(cameras)
+	cameras.setup(self, world)
+	# Chalk is Night 1's decoy; here the empty cans are.
+	world.player.chalk = 0
 	ending = ChapterEnd.new()
 	world.get_node("HUD").get_child(0).add_child(ending)
 	ending.setup()
@@ -134,12 +150,14 @@ func setup(school: Node3D) -> void:
 		if state.safe: end_chapter())
 	state = _fresh_state()
 	_apply_state()
+	cameras.reset(state)
 	_print_photo()
 	guard.start(minute())
 	_save("")
 
 static func _fresh_state() -> Dictionary:
-	return {"code": CementSafe.random_code(), "photo": false, "retaken": false, "found": [], "visited": [], "paper": false, "axe": false, "wall": false, "opened": false, "safe": false}
+	return {"code": CementSafe.random_code(), "photo": false, "retaken": false, "found": [], "visited": [], "paper": false, "axe": false, "wall": false, "opened": false, "safe": false,
+		"wall_found": false, "cams_seen": false, "server": false, "power_until": -1.0, "cans": 0, "cans_taken": []}
 
 # Game minutes since 22:30.
 func minute() -> float:
@@ -179,10 +197,11 @@ static func _spaced(text: String) -> String:
 	return out
 
 func _guard_extra() -> String:
-	if step() != 5: return ""
+	var on_guard := " · đang tuần tra gắt hơn" if state.wall_found else ""
+	if step() != 5: return on_guard
 	var seconds: float = guard.seconds_until_back()
-	if seconds < 0.0: return ""
-	return " · quay vào sau khoảng %d phút" % maxi(1, roundi(seconds / SECONDS_PER_MINUTE))
+	if seconds < 0.0: return on_guard
+	return on_guard + " · quay vào sau khoảng %d phút" % maxi(1, roundi(seconds / SECONDS_PER_MINUTE))
 
 func goal() -> String:
 	if shed != null and shed.busy(): return "Trốn đi! Bác bảo vệ đang tới nhà kho"
@@ -210,7 +229,8 @@ func _target() -> Vector3:
 	return Vector3.INF
 
 func ui_open() -> bool:
-	return compare != null and compare.is_open() or safe_part != null and safe_part.ui_open() or ending != null and ending.is_open()
+	return compare != null and compare.is_open() or safe_part != null and safe_part.ui_open() or ending != null and ending.is_open() \
+		or computer != null and computer.ui_open()
 
 func locks_player() -> bool:
 	return fail_clock >= 0.0 or ending != null and ending.is_open()
@@ -220,12 +240,23 @@ func end_chapter() -> void:
 	if ending.is_open(): return
 	guard.guard.sensing = false
 	guard.stop()
+	cameras.freeze()
 	wall.set_active(false)
 	hud.hide()
 	ending.open(safe_part.photo_texture, "Tấm ảnh trong két sắt · " + CementSafe.DATE)
 
 func hear(at: Vector3, radius: float, source: String) -> void:
-	guard.guard.hear(at, radius, source)
+	var g: Node3D = guard.guard
+	if source in DECOYS:
+		# Not the player's own noise: he goes to look, but it tells him nothing about anyone.
+		var floors := roundi(absf(at.y - g.global_position.y) / 3.9)
+		if g.visible and g.sensing and not guard.scripted and not wall_alarm and g.heard_clock <= 0.0 \
+				and g.global_position.distance_to(at) <= radius * pow(CementGuard.Guard.FLOOR_MUFFLE, floors):
+			g.heard_clock = 3.0
+			g.investigate(at)
+	else:
+		g.hear(at, radius, source)
+	cameras.hear(at, radius, source)
 
 func _process(delta: float) -> void:
 	if fail_clock >= 0.0:
@@ -256,6 +287,7 @@ func _process(delta: float) -> void:
 
 func _save(reason: String) -> void:
 	var p: CharacterBody3D = world.player
+	state.cans = p.inventory.count("can")
 	checkpoint = {"state": state.duplicate(true), "at": p.global_position, "yaw": p.rotation.y,
 		"prep": world.survival.preparation_time, "run": world.survival.run_time, "phase": world.survival.phase,
 		"battery": p.battery}
@@ -277,6 +309,7 @@ func _fail(text: String) -> void:
 		return
 	fail_clock = 0.0
 	guard.guard.sensing = false
+	cameras.freeze()
 	world.player.velocity = Vector3.ZERO
 	hud.show_fail(text)
 
@@ -301,6 +334,8 @@ func _restore() -> void:
 	world.survival.phase = checkpoint.phase
 	state = checkpoint.state.duplicate(true)
 	_apply_state()
+	# Not in _apply_state: that also runs mid-night, and this puts the watcher back in his chair.
+	cameras.reset(state)
 	# He starts again from the far end of his patrol, away from where you come back.
 	var far: Vector3 = CementGuard.INSIDE[0].at
 	for stop in CementGuard.INSIDE:
@@ -324,6 +359,7 @@ func _apply_state() -> void:
 	shed.reset(state)
 	wall.reset(state.wall)
 	wall_alarm = false
+	guard.set_alert(state.wall_found)
 	safe_part.reset()
 
 # The axe in the bag exactly while the state has it: in slot 2, what was there moved to a free
@@ -435,7 +471,9 @@ func _view_photo() -> void:
 func _print_photo() -> void:
 	if DisplayServer.get_name() == "headless": return
 	for i in range(5): await get_tree().process_frame
+	cameras.set_shown(false)
 	then_image = await old_photo.render(true)
+	cameras.set_shown(true)
 	if then_image == null or then_image.is_empty():
 		return
 	then_texture = ImageTexture.create_from_image(then_image)
@@ -479,9 +517,12 @@ func _retake() -> void:
 	p.velocity = Vector3.ZERO
 	world.camera_flash.intensity = 1.0
 	world.soundscape.cue("torch", -10)
+	# The cameras are not in the old photo; kept out of the new one so they are not a fifth change.
+	cameras.set_shown(false)
 	if then_image == null or then_image.is_empty():
 		then_image = await old_photo.render(true)
 	now_image = await old_photo.render(false)
+	cameras.set_shown(true)
 	regions = OldPhoto.match_regions(OldPhoto.analyse(then_image, now_image).regions)
 	state.retaken = true
 	compare.open_compare(then_image, now_image, regions, state.found)
@@ -528,7 +569,7 @@ func wall_heard() -> bool:
 func _on_wall_struck(_at: Vector3, _fell: int) -> void:
 	if wall_alarm or not wall_heard():
 		return
-	# He comes to see what the banging is; finding the wall half broken ends it (_check_wall_seen).
+	# He comes to see what the banging is; finding the wall broken puts him on his guard (_check_wall_seen).
 	wall_alarm = true
 	var g: Node3D = guard.guard
 	g.tasks.clear()
@@ -537,8 +578,10 @@ func _on_wall_struck(_at: Vector3, _fell: int) -> void:
 	world.progression.subtitle("Bác bảo vệ", "Tiếng gì ở cuối hành lang thế?!", 2.2)
 	hud.show_tip("Bác nghe thấy tiếng đập! Bác đang tới", 3.5)
 
+# The broken cement seen (half done or through): not the end, but from then on he patrols harder
+# (cement_guard.gd alert). Only his own eyes on the player catch them.
 func _check_wall_seen() -> void:
-	if not wall.damaged() or state.wall or fail_clock >= 0.0:
+	if state.wall_found or not (wall.damaged() or state.wall) or fail_clock >= 0.0:
 		return
 	var g: Node3D = guard.guard
 	if not g.visible or g.global_position.y > 2.0 or g.global_position.distance_to(SealedDoor.DOOR) > SEE_WALL:
@@ -548,7 +591,18 @@ func _check_wall_seen() -> void:
 	var query := PhysicsRayQueryParameters3D.create(eye, spot, 1)
 	query.exclude = [world.player.get_rid()]
 	if world.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-		_fail("Bác bảo vệ: Ai đục bức tường này?!")
+		_wall_found()
+
+func _wall_found() -> void:
+	state.wall_found = true
+	guard.set_alert(true)
+	wall_alarm = false
+	var g: Node3D = guard.guard
+	var G := CementGuard.Guard
+	g.tasks.clear()
+	g.run([G.face(SealedDoor.DOOR), G.wait(4.0, "look_around", true)])
+	world.progression.subtitle("Bác bảo vệ", "Ai đục bức tường này?! Phải kiểm tra kỹ hơn mới được.", 3.2)
+	hud.show_tip("Bác đã thấy bức tường bị đục · từ giờ bác tuần tra gắt hơn, hay quay lại chỗ này", 5.0)
 
 func _on_wall_opened() -> void:
 	state.wall = true

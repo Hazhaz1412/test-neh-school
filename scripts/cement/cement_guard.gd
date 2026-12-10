@@ -48,6 +48,15 @@ const BUILDINGS := [
 	Rect2(-38, -12, 76, 21), Rect2(-38, 8, 16, 48), Rect2(22, 8, 16, 48), Rect2(-1.5, -39, 6, 35),
 	Rect2(-32, -62, 64, 39), Rect2(-41, -42, 3, 50), Rect2(38, -42, 3, 50), Rect2(-41, -42, 9, 3), Rect2(32, -42, 9, 3),
 ]
+# Once he has found the broken cement he is on his guard: he walks faster, goes back past the
+# sealed doorway every few stops and looks longer there, and goes out to the grounds less often.
+# Heard but not seen is never caught: noises bring him to look, his eyes do the rest.
+const HEARING_CAP := 0.85
+const ALERT_STOP := {"at": Vector3(-33.0, F1, -40.4), "look": 4.0}
+const ALERT_EVERY := 3
+const ALERT_PACE := 2.9
+const ALERT_OUT_SCALE := 1.5
+var alert := false
 var world: Node3D
 var guard: Guard
 var out_round := false
@@ -71,11 +80,37 @@ func start(minute: float, at := HOME) -> void:
 	guard.hunting = true
 	guard.catch_on_sight = true
 	guard.sensing = true
-	guard.patrol = INSIDE.duplicate()
-	guard.patrol_index = _nearest(INSIDE, at)
+	guard.hearing_cap = HEARING_CAP
+	guard.patrol = inside_patrol()
+	guard.patrol_index = _nearest(guard.patrol, at)
+	guard.patrol_pace = ALERT_PACE if alert else Guard.HUNT_WALK
 	out_round = false
-	next_out = minute + rng.randf_range(OUT_EVERY.x, OUT_EVERY.y)
+	next_out = minute + _out_gap()
 	guard.run([])
+
+# His indoor stops; on his guard, the broken doorway after every ALERT_EVERY of them.
+func inside_patrol() -> Array:
+	if not alert:
+		return INSIDE.duplicate()
+	var stops: Array = []
+	for i in range(INSIDE.size()):
+		stops.append(INSIDE[i])
+		if i % ALERT_EVERY == ALERT_EVERY - 1:
+			stops.append(ALERT_STOP)
+	return stops
+
+func set_alert(on: bool) -> void:
+	if alert == on:
+		return
+	alert = on
+	guard.patrol_pace = ALERT_PACE if on else Guard.HUNT_WALK
+	if not out_round and guard.patrol != OUTSIDE:
+		var at := guard.global_position
+		guard.patrol = inside_patrol()
+		guard.patrol_index = _nearest(guard.patrol, at)
+
+func _out_gap() -> float:
+	return rng.randf_range(OUT_EVERY.x, OUT_EVERY.y) * (ALERT_OUT_SCALE if alert else 1.0)
 
 func stop() -> void:
 	guard.stop()
@@ -90,11 +125,11 @@ func tick(minute: float) -> void:
 		went_out.emit()
 	elif out_round and guard.patrol == OUTSIDE and guard.patrol_index >= OUTSIDE.size():
 		# The last stop (the entrance) is queued: after it the indoor patrol takes over.
-		guard.patrol = INSIDE.duplicate()
-		guard.patrol_index = _nearest(INSIDE, OUTSIDE[-1].at)
+		guard.patrol = inside_patrol()
+		guard.patrol_index = _nearest(guard.patrol, OUTSIDE[-1].at)
 	elif out_round and guard.patrol != OUTSIDE and indoors(guard.global_position):
 		out_round = false
-		next_out = minute + rng.randf_range(OUT_EVERY.x, OUT_EVERY.y)
+		next_out = minute + _out_gap()
 		came_in.emit()
 
 # Out on his round: about how many seconds of walking and looking before he is back indoors (the

@@ -84,7 +84,7 @@ func run() -> void:
 	check(wall.holding() and wall.floor_torch != null, "E at the wall takes the axe up")
 	player.global_position = Vector3(-34.0, 0.05, -40.6)
 	await frames(3)
-	# He is indoors: a blow is heard, he comes, sees the dent: back to the save, slab whole again.
+	# He is indoors: a blow is heard, he comes, sees the dent: no catch, but he patrols harder from then on.
 	patrol.start(night.minute(), Vector3(-21.0, 0.05, -40.5))
 	guard.sensing = false
 	check(night.wall_heard(), "Indoors he would hear it")
@@ -92,15 +92,21 @@ func run() -> void:
 	player.use_selected_item()
 	check(wall.built and wall.blows == 1 and wall.damaged(), "A blow: the slab turns into cells and takes damage")
 	check(night.wall_alarm and guard.busy_with("face") or guard.busy_with("walk"), "He heard it and is coming")
-	var failed := -1
+	var found := -1
 	for i in range(60 * 20):
 		await physics_frame
-		if night.locks_player():
-			failed = i
+		if night.state.wall_found:
+			found = i
 			break
-	check(failed >= 0, "He finds the dent in the wall (%d frames)" % failed)
+	check(found >= 0, "He finds the dent in the wall (%d frames)" % found)
+	check(not night.locks_player() and night.fail_clock < 0.0, "Finding it does not catch the player")
+	check(patrol.alert and guard.patrol_pace > CementGuard.Guard.HUNT_WALK and guard.patrol.has(CementGuard.ALERT_STOP), "He is on his guard: faster, and back past the doorway every few stops")
+	check(wall.damaged(), "The dent stays")
+	check(night._guard_extra().contains("gắt hơn"), "HUD: he is patrolling harder")
+	# Caught later, back to a save from before he found it: the wall whole and him calm again.
+	night._fail("test")
 	await frames(int(night.FAIL_SECONDS * 60) + 10)
-	check(not wall.built and not wall.damaged() and night.step() == 5, "Back at the save: the cement is whole again")
+	check(not wall.built and not wall.damaged() and night.step() == 5 and not patrol.alert, "Back at the save: the cement is whole again, he is calm")
 	# He is far out in the grounds: blows are not heard; count them to a hole.
 	patrol.start(night.minute(), CementGuard.OUTSIDE[7].at)
 	patrol.out_round = true

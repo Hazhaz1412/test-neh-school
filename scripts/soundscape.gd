@@ -25,6 +25,13 @@ func setup(school: Node3D) -> void:
 		add_child(sound)
 		pool.append(sound)
 	sounds["crank"] = load("res://assets/audio/crank.wav")
+	# Night 2's cameras (scripts/cement/camera_system.gd): a thrown can, the alarm clock, the
+	# main switch, the server smashed and the beep of a camera that has seen someone.
+	sounds["can_clatter"] = load("res://assets/audio/kitchen/can_on_table.ogg")
+	sounds["alarm"] = load("res://assets/audio/phone_buzz.wav")
+	sounds["breaker"] = load("res://assets/audio/lamp_pop.wav")
+	sounds["smash"] = load("res://assets/audio/mirror_crash.wav")
+	sounds["beep"] = load("res://assets/audio/phone_ding.wav")
 	sounds["footstep"] = variations("step_0", 6)
 	sounds["torch"] = variations("switch_0", 2)
 
