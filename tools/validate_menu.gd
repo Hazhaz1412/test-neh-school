@@ -44,7 +44,8 @@ func run() -> void:
 	var open: Array = buttons(menu).filter(func(c): return not c.disabled)
 	# Chapters marked "open" (in development) are always unlocked on top of the rest.
 	var always: int = Progress.CHAPTERS.filter(func(c): return c.get("open", false)).size()
-	check(open.size() == 2 + always, "only the first chapter, the always-open ones and Back are open")
+	# Plus the online lobby (Đêm 1 co-op) and Back, both always there.
+	check(open.size() == 3 + always, "only the first chapter, the always-open ones, the lobby and Back are open")
 	Progress.mark("corridor")
 	Progress.mark("prologue")
 	check(Progress.furthest() == 2 and Progress.latest() == 0, "going back keeps what was unlocked")
@@ -54,7 +55,7 @@ func run() -> void:
 	check(labels(menu)[0].contains("HÀNH LANG ĐỎ"), "Continue names where the player stopped: " + labels(menu)[0])
 	menu.show_chapters()
 	open = buttons(menu).filter(func(c): return not c.disabled)
-	check(open.size() == 4 + always, "reached chapters are open")
+	check(open.size() == 5 + always, "reached chapters are open")
 	menu.show_settings()
 	await process_frame
 	var environment := Environment.new()

@@ -72,6 +72,7 @@ func setup(owner_story: Node) -> void:
 	world.add_child(body)
 	body.global_position = seat
 	body.rotation.y = facing
+	body.add_to_group("quest_npc")
 	story._stool(seat)
 	_stall(frame, facing)
 	spot = frame * Vector3(0, 0, TOUCH_DEPTH)
@@ -84,7 +85,7 @@ func setup(owner_story: Node) -> void:
 func _add_to_map() -> void:
 	var at: Vector2 = lot.front
 	world.plan.places.append({"id": ID, "label": MAP_LABEL, "hidden": not known(), "at": at, "on": at, "road": ROAD})
-	world.road_graph.place_nodes[ID] = world.road_graph.stop_near(at, ROAD)
+	world.road_graph.place_nodes[ID] = world.road_graph.lasting_stop_near(at, ROAD)
 	_refresh_maps()
 
 func _refresh_maps() -> void:

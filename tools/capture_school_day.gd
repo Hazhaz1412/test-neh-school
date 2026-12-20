@@ -33,6 +33,17 @@ func until(day: Node, check: Callable, limit := 900) -> void:
 		if check.call(): return
 		await physics_frame
 
+# Answers right when called on and reads the explanation through.
+func finish_quiz(day: Node) -> void:
+	for i in range(20):
+		if not day.quiz.is_open():
+			return
+		match day.quiz.stage:
+			"call": day.quiz.choose(0)
+			"ask": day.quiz.choose(day.quiz.right_slot())
+			_: day.quiz.advance()
+		await process_frame
+
 func run() -> void:
 	set_meta("school_day", true)
 	var school: Node3D = load("res://scenes/school_runtime.tscn").instantiate()
@@ -57,13 +68,14 @@ func run() -> void:
 	player.global_position = Vector3(14.5, 0.05, 4.4)
 	day.sit()
 	await until(day, func() -> bool: return day.quiz.is_open())
+	await shot("docs/school-day-call.png")
+	day.quiz.choose(0)
 	await shot("docs/school-day-quiz.png")
 	day.quiz.choose((day.quiz.right_slot() + 1) % 4)
 	await shot("docs/school-day-answer.png")
 	day.quiz.advance()
-	for i in range(2):
-		day.quiz.choose(day.quiz.right_slot())
-		day.quiz.advance()
+	await shot("docs/school-day-explain.png")
+	day.quiz.advance()
 	await until(day, func() -> bool: return day.card.is_open())
 	await shot("docs/school-day-followup.png")
 	day.card.pick(2)
@@ -80,10 +92,6 @@ func run() -> void:
 	await shot("docs/school-day-worried.png")
 	player.set_physics_process(true)
 	day.sit()
-	await until(day, func() -> bool: return day.quiz.is_open())
-	for i in range(3):
-		day.quiz.choose(day.quiz.right_slot())
-		day.quiz.advance()
 	for pick in [2, 2]:
 		await until(day, func() -> bool: return day.card.is_open())
 		day.card.pick(pick)
@@ -177,20 +185,13 @@ func run() -> void:
 	day._call_back()
 	player.set_physics_process(true)
 	day.sit()
-	await until(day, func() -> bool: return day.card.is_open())
-	day.card.pick(1)
 	await until(day, func() -> bool: return day.quiz.is_open())
+	day.quiz.choose(1)
 	await shot("docs/school-day-hint.png")
-	for i in range(3):
-		day.quiz.choose(day.quiz.right_slot())
-		day.quiz.advance()
+	await finish_quiz(day)
 	for pick in [2, 0]:
 		await until(day, func() -> bool: return day.card.is_open())
 		day.card.pick(pick)
-	await until(day, func() -> bool: return day.quiz.is_open())
-	for i in range(3):
-		day.quiz.choose(day.quiz.right_slot())
-		day.quiz.advance()
 	await until(day, func() -> bool: return day.card.is_open())
 	day.card.pick(2)
 	await until(day, func() -> bool: return day.hangout == "asked" and not day.busy)

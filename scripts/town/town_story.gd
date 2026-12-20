@@ -49,6 +49,7 @@ func setup(town: Node3D) -> void:
 		person.global_position = Vector3(spot.x, world.plan.ground(spot), spot.y)
 		person.rotation.y = atan2(-lot.normal.x, -lot.normal.y)
 		people[id] = person
+		person.add_to_group("quest_npc")
 		if role.motion == "sit":
 			# On sloping ground (the tea stall by the field road) the feet, a step in front, may stand higher
 			# than the stool: the seat follows whichever is higher and the stool reaches down to the ground.
@@ -119,6 +120,7 @@ func _place_baro(frame: Transform3D) -> void:
 	var seat: Vector3 = caro_table.to_global(Vector3(0, 0, 0.55))
 	baro.global_position = Vector3(seat.x, world.plan.ground(Vector2(seat.x, seat.z)), seat.z)
 	baro.global_rotation.y = caro_table.global_rotation.y + PI
+	baro.add_to_group("quest_npc")
 	_stool(baro.global_position)
 	world.add_interaction(caro_table.global_position, _baro_label(), open_caro)
 	caro_interaction = world.interactions.back()

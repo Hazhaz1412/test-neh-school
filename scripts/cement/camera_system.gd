@@ -345,7 +345,7 @@ func freeze() -> void:
 func hear(at: Vector3, radius: float, source: String) -> void:
 	if not watcher.visible:
 		return
-	var decoy := source == "can" or source == "alarm"
+	var decoy := source == "can" or source == "alarm" or source == "decoy"
 	if (decoy or radius >= LOUD) and not near_room(at):
 		var cam := _camera_hearing(at, 40.0 if source == "alarm" else radius)
 		if cam != null:

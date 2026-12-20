@@ -75,6 +75,7 @@ func setup(town: Node3D) -> void:
 	world.add_child(clerk)
 	clerk.global_position = _clerk_at
 	clerk.rotation.y = atan2(-lot.normal.x, -lot.normal.y)
+	clerk.add_to_group("quest_npc")
 	world.add_interaction(_clerk_at, _boss_label(), talk)
 	_boss_entry = world.interactions.back()
 	_build_board()

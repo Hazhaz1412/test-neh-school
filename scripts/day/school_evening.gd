@@ -210,8 +210,13 @@ func _meeting(by_phone: bool) -> void:
 	else:
 		await choices.say(who("worried"), State.look("worried"), said)
 	await _share()
-	var picked: int = await choices.card(where, "%s\n\n%s" % [line("meeting_ask", "%s hỏi: tối nay có vào trường không?" % who("worried")), _tally()], [
-		"10 giờ tối nay · gặp ở cổng trường", "Để khi khác"], "Tối nay là Đêm 2, để khi khác là thêm một ngày đi học")
+	# Put off once already: tonight it is.
+	var options := ["10 giờ tối nay · gặp ở cổng trường"]
+	var foot := "Đã hoãn một lần · tối nay cả nhóm phải đi"
+	if not State.has(gear, "night2_postponed_once"):
+		options.append("Để khi khác")
+		foot = "Tối nay là Đêm 2, để khi khác là thêm một ngày đi học (chỉ hoãn được một lần)"
+	var picked: int = await choices.card(where, "%s\n\n%s" % [line("meeting_ask", "%s hỏi: tối nay có vào trường không?" % who("worried")), _tally()], options, foot)
 	_decide(picked)
 	world.hud.show_hint(objective().text, 6.0)
 
@@ -253,6 +258,8 @@ func _decide(picked: int) -> void:
 	State.clear(gear, "night2_postponed")
 	plan = "tonight" if picked == 0 else "later"
 	State.mark(gear, "night2_confirmed" if plan == "tonight" else "night2_postponed")
+	if plan == "later":
+		State.mark(gear, "night2_postponed_once")
 	gear.night_plan = plan
 	State.save(gear)
 	# The gate's and home's labels follow the plan.
@@ -355,7 +362,7 @@ func _to_night() -> void:
 	var tree := get_tree()
 	tree.remove_meta("school_evening")
 	tree.set_meta("cement_night", true)
-	preload("res://scripts/day/loading_screen.gd").go(tree, "res://scenes/school_runtime.tscn", "22:00 · Cổng trường")
+	preload("res://scripts/day/loading_screen.gd").go(tree, "res://scenes/school_runtime.tscn", "22:30 · Lẻn vào trường")
 
 func _to_next_day() -> void:
 	gear.school_day = _today() + 1

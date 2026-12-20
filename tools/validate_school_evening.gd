@@ -56,13 +56,14 @@ func talk(town: Node, index := 0) -> void:
 	town.story.view.select_choice(index)
 	await frames(3)
 
-func open_town(plan: String, skill: int) -> Node3D:
+func open_town(plan: String, skill: int, flags := {}) -> Node3D:
 	var gear := Gear.fresh()
 	gear.night_plan = plan
 	gear.skill = skill
 	gear.money = 10
+	gear.flags = flags.duplicate()
 	if plan != "":
-		gear.flags = {"night2_confirmed" if plan == "tonight" else "night2_postponed": true}
+		gear.flags["night2_confirmed" if plan == "tonight" else "night2_postponed"] = true
 	Gear.write(gear)
 	for meta in ["school_day", "cement_night", "school_day_minute"]:
 		if has_meta(meta):
@@ -202,6 +203,20 @@ func run() -> void:
 	if next_day != null:
 		await frames(10)
 		check(next_day.get("school_morning") != null and next_day.clock_text() == "06:30", "06:30, ready for school")
+	check(State.has(after, "night2_postponed_once"), "The postponement is remembered")
+	# Put off once already: the next meeting has no "another time".
+	town = await open_town("", 2, {"night2_postponed_once": true})
+	evening = town.school_evening
+	town.spend(Evening.LATE_MEETING_MINUTE - town.minutes)
+	await frames(5)
+	await card(evening, 0)
+	await card(evening, 0)
+	await card(evening, 1)
+	await card(evening, 0)
+	await frames(2)
+	check(evening.choices.view.buttons.size() == 1 and evening.choices.view.buttons[0].text.contains("10 giờ tối nay"), "Postponed once: tonight is the only answer")
+	await card(evening, 0)
+	check(evening.plan == "tonight", "and the plan is tonight")
 	# Put the player's save back.
 	if had_save:
 		var file := FileAccess.open(Gear.PATH, FileAccess.WRITE)

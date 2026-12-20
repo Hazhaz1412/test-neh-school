@@ -5,11 +5,13 @@ extends Node
 # chat (ask()), picked whenever the player opens it.
 const Phone := preload("res://scripts/home/home_phone.gd")
 const Schedule := preload("res://scripts/home/phone/phone_schedule.gd")
+const Notes := preload("res://scripts/home/phone/phone_notes.gd")
 const GROUP := "nhom"
 const SCHOOL := "truong"
 var day: Node
 var phone: Control
 var schedule: Control
+var notes: Control      # Ghi chú: the day's main quest, followed on screen or not
 # The question waiting in the chat, and its answers: answered() reads the pick, -1 while waiting.
 var asking := ""
 var answers: Array = []
@@ -31,6 +33,13 @@ func setup(school_day: Node, morning: Array) -> void:
 	schedule.build()
 	schedule.set_day("Hôm nay · Trường THPT NEH", "Lịch học · Ngày %d" % day.day_number, day.schedule_items(day.subjects))
 	schedule.opened.connect(func() -> void: schedule.set_now(day.minute))
+	notes = Notes.new()
+	phone.install_app("notes", notes)
+	notes.build()
+	notes.track_requested.connect(func(id: String) -> void:
+		day.goal_followed = id != ""
+		_fill_notes())
+	notes.opened.connect(_fill_notes)
 	phone.add_thread(GROUP, "Nhóm 4 đứa", "4 thành viên", Color(0.36, 0.52, 0.62), "N")
 	phone.add_thread(SCHOOL, "Trường NEH", "Thông báo", Color(0.2, 0.42, 0.36), "T")
 	# This morning's messages, already read on the way.
@@ -44,6 +53,14 @@ func setup(school_day: Node, morning: Array) -> void:
 func _process(_delta: float) -> void:
 	if phone != null:
 		phone.clock_label.text = day.clock_text()
+		if phone.is_open() and phone.app == "notes":
+			_fill_notes()
+
+func _fill_notes() -> void:
+	var text: String = day.goal()
+	if day.hint() != "":
+		text += "\n" + day.hint()
+	notes.set_quests([{"id": "day", "kind": "main", "title": "Ngày %d · Trường THPT NEH" % day.day_number, "text": text}], "day" if day.goal_followed else "")
 
 func is_open() -> bool:
 	return phone != null and phone.is_open()

@@ -182,11 +182,11 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	check(town.quest_lines().size() == 2 and town.tracked == "job", "the job joins the story's goal and is followed at once")
-	check(town.hud.goal.text.contains("Giao hàng · T: đổi sang Cốt truyện") and town.hud.goal.text.contains("Nhận ca"), "the goal line names the line and the other choice")
+	check(town.hud.goal.text.begins_with("? Giao hàng") and town.hud.goal.text.contains("T: đổi") and town.hud.goal.text.contains("Nhận ca") and not town.hud.goal.text.contains("Bảy Rô"), "the goal line shows only the followed line, and that T switches")
 	town.cycle_quest()
 	await process_frame
 	await process_frame
-	check(town.tracked == "story" and town.hud.goal.text.contains("Cốt truyện · T: đổi sang Giao hàng"), "T switches to the story line")
+	check(town.tracked == "story" and town.hud.goal.text.begins_with("? Cốt truyện") and not town.hud.goal.text.contains("Nhận ca"), "T switches to the story line")
 	await create_timer(0.6).timeout
 	check(job.guide == "" and town.hud.route_line.is_empty() and town.guide.trail().mesh == null, "and the job's route disappears from the map and the road")
 	town.cycle_quest()

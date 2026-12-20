@@ -93,6 +93,9 @@ godot --headless --path . --script tools/validate_home.gd
 godot --headless --path . --fixed-fps 60 --script tools/validate_school_day.gd
 godot --headless --path . --fixed-fps 60 --script tools/validate_school_evening.gd
 godot --headless --path . --fixed-fps 60 --script tools/validate_job_events.gd
+godot --headless --path . --fixed-fps 60 --script tools/validate_side_quests.gd   # dấu ?, nhiệm vụ phụ, app Ghi chú
+godot --headless --path . --fixed-fps 60 --script tools/validate_town_bus.gd      # xe buýt Tuyến 01, trạm, lên/xuống xe
+godot --headless --path . --fixed-fps 60 --script tools/validate_night2_link.gd   # Ngày 2 → Đêm 2: túi đồ, gợi ý, nhóm nhắn tin, ra cổng
 godot --path . --script tools/validate_phone.gd --resolution 1600x900
 godot --headless --path . --script tools/validate_cloud.gd       # cần mạng: cloud AWS thật (docs/ONLINE.md)
 godot --headless --path . --script tools/validate_online_play.gd # sảnh + Đêm 1 chơi chung, 2 client headless + máy chủ (docs/ONLINE.md)

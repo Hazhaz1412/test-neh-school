@@ -22,6 +22,8 @@ var life: Node                 # town_life.gd: what stands on the pavement, for 
 var bikes: MultiMesh
 var vans: Array = []
 var density := 1.0
+# Points along the town buses (town_bus.gd): riders and vans stop behind them like behind Peter.
+var blockers := PackedVector2Array()
 var rng := RandomNumberGenerator.new()
 
 func setup(town_plan: RefCounted, peter: Node3D, scooter: Mesh) -> void:
@@ -146,6 +148,12 @@ func _advance(entry: Dictionary, path: Dictionary, peter: Vector2, delta: float,
 	var to_peter: Vector2 = peter - placed[0]
 	var ahead: float = to_peter.dot(placed[1])
 	var blocked: bool = ahead > 0.0 and ahead < reach + 5.0 and absf(to_peter.cross(placed[1])) < reach * 0.6
+	for spot in blockers:
+		if blocked:
+			break
+		var to_bus: Vector2 = spot - placed[0]
+		var front: float = to_bus.dot(placed[1])
+		blocked = front > 0.0 and front < reach + 4.0 and absf(to_bus.cross(placed[1])) < 1.8
 	var bend: float = absf(placed[1].angle_to(_at(path, fposmod(entry.at + 8.0, path.length))[1]))
 	var goal: float = 0.0 if blocked else entry.pace * lerpf(1.0, 0.55, clampf(bend, 0.0, 1.0))
 	entry.speed = move_toward(entry.speed, goal, (14.0 if blocked else 3.5) * delta)

@@ -42,7 +42,16 @@ var school_morning: Node
 # The evening after a school day: work, rumours, then the night or bed (scripts/day/school_evening.gd).
 var school_evening: Node
 var shuttle: Node3D
+# Tuyến 01, the town bus looping the wide roads with its stops (town_bus.gd).
+var bus_line: Node3D
 var job_events: Node
+var side_quests: Node         # errands given by people in the street (side_quests.gd)
+var notes: Control            # the phone's Ghi chú: quests taken on, one followed
+var markers := {}             # person -> the "?" over their head (quest_marker.gd)
+var _marker_clock := 0.0
+const Marker := preload("res://scripts/quest_marker.gd")
+# How near a quest's goal someone must stand to be the one it is about (and wear its "?").
+const MARK_REACH := 3.5
 
 func _ready() -> void:
 	sky = preload("res://scripts/town/town_sky.gd").new()
@@ -82,6 +91,11 @@ func _ready() -> void:
 	var culi: Control = preload("res://scripts/home/phone/phone_jobs.gd").new()
 	phone.install_app("culi", culi)
 	culi.build()
+	notes = preload("res://scripts/home/phone/phone_notes.gd").new()
+	phone.install_app("notes", notes)
+	notes.build()
+	notes.track_requested.connect(track)
+	notes.opened.connect(_fill_notes)
 	_spawn_player()
 	traffic = preload("res://scripts/town/town_traffic.gd").new()
 	add_child(traffic)
@@ -131,10 +145,16 @@ func _ready() -> void:
 	job_events = preload("res://scripts/town/job_events.gd").new()
 	add_child(job_events)
 	job_events.setup(self)
+	side_quests = preload("res://scripts/town/side_quests.gd").new()
+	add_child(side_quests)
+	side_quests.setup(self)
 	# The school shuttle between the NEH gate and Hẻm 31 (town_shuttle.gd).
 	shuttle = preload("res://scripts/town/town_shuttle.gd").new()
 	add_child(shuttle)
 	shuttle.setup(self)
+	bus_line = preload("res://scripts/town/town_bus.gd").new()
+	add_child(bus_line)
+	bus_line.setup(self)
 	if get_tree().has_meta("school_day"):
 		preload("res://scripts/game_progress.gd").mark("day2")
 		school_morning = preload("res://scripts/day/school_morning.gd").new()
@@ -339,17 +359,28 @@ func _process(delta: float) -> void:
 			idle_clock = 0.0
 			spend(1)
 	var lines := quest_lines()
-	var at := 0
-	for i in range(lines.size()):
-		if lines[i].id == tracked:
-			at = i
-	var line: Dictionary = lines[at]
-	var goal: Dictionary = line.goal
-	hud.goal.text = goal.text if lines.size() < 2 else "%s · T: đổi sang %s\n%s" % [line.title, lines[(at + 1) % lines.size()].title, goal.text]
+	var line: Dictionary = {}
+	for each in lines:
+		if each.id == tracked:
+			line = each
+	# One quest at most on the screen: the followed one (Ghi chú on the phone, or T).
+	hud.targets = []
+	if line.is_empty():
+		hud.goal.text = ""
+	else:
+		var goal: Dictionary = line.goal
+		var kind: String = line.get("kind", "nav")
+		var colour: Color = Marker.MAIN if kind == "main" else (Marker.SIDE if kind == "side" else Color(0.97, 0.95, 0.88))
+		hud.goal.add_theme_color_override("font_color", colour.lerp(Color.WHITE, 0.35))
+		var mark := "? " if kind != "nav" else ""
+		hud.goal.text = "%s%s%s\n%s" % [mark, line.title, "  · T: đổi" if lines.size() > 1 else "", goal.text]
+		hud.targets.append({"position": goal.position, "label": "", "color": colour, "distance": true})
 	_tick_route(delta)
+	_tick_markers(delta, lines)
+	if phone.is_open() and phone.app == "notes":
+		_fill_notes()
 	phone.clock_label.text = clock_text()
 	hud.clock.text = "%s · %s · %d$ · khéo léo %d" % [sky.PHASES[sky.phase].title, clock_text(), story.gear.money, int(story.gear.get("skill", 0))]
-	hud.targets = [{"position": goal.position, "label": "", "color": Color(1.0, 0.82, 0.24), "distance": true}]
 	if not player.riding() and player.global_position.distance_to(player.bike.global_position) > 12.0:
 		hud.targets.append({"position": player.bike.global_position, "label": "Xe", "color": Color(0.70, 0.86, 1.0), "low": true})
 	_pick_interaction()
@@ -359,34 +390,97 @@ func _process(delta: float) -> void:
 # appointment, an accepted offer or a shift), and a place picked on the phone's map. A line that appears
 # is followed at once; T moves on to the next, and a line that ends hands back to the story.
 func quest_lines() -> Array:
-	var lines: Array = [{"id": "story", "title": "Cốt truyện", "goal": story.objective()}]
+	var lines: Array = [{"id": "story", "title": "Cốt truyện", "kind": "main", "goal": story.objective()}]
 	if job.wants_goal():
-		lines.append({"id": "job", "title": "Giao hàng", "goal": job.objective()})
+		lines.append({"id": "job", "title": "Giao hàng", "kind": "side", "goal": job.objective()})
 	if bar.wants_goal():
-		lines.append({"id": "bar", "title": "Pha chế", "goal": bar.objective()})
+		lines.append({"id": "bar", "title": "Pha chế", "kind": "side", "goal": bar.objective()})
 	if job_events != null and job_events.wants_goal():
-		lines.append({"id": "side", "title": "Việc phụ", "goal": job_events.objective()})
+		lines.append({"id": "side", "title": job_events.TITLES[job_events.active], "kind": "side", "goal": job_events.objective()})
+	if side_quests != null:
+		lines.append_array(side_quests.lines())
 	if not nav.is_empty():
-		lines.append({"id": "nav", "title": "Dẫn đường", "goal": {"text": "Tới %s\n%s" % [nav.label, guide.text], "position": nav.position}})
+		lines.append({"id": "nav", "title": "Dẫn đường", "kind": "nav", "goal": {"text": "Tới %s\n%s" % [nav.label, guide.text], "position": nav.position}})
 	var present := {}
 	for line in lines:
 		present[line.id] = true
 		if line.id != "story" and not _seen_lines.has(line.id):
 			tracked = line.id
 	_seen_lines = present
-	if not present.has(tracked):
+	# A followed line that ended hands back to the story; following nothing stays that way.
+	if tracked != "" and not present.has(tracked):
 		tracked = "story"
 	return lines
 
+# Ghi chú: follow one quest, or none ("").
+func track(id: String) -> void:
+	quest_lines()
+	tracked = id
+	if id == "":
+		guide.clear()
+	_fill_notes()
+
+func _fill_notes() -> void:
+	if notes == null:
+		return
+	var items: Array = []
+	for line in quest_lines():
+		if line.get("kind", "nav") != "nav":
+			items.append({"id": line.id, "kind": line.kind, "title": line.title, "text": line.goal.text})
+	notes.set_quests(items, tracked, side_quests.finished() if side_quests != null else [])
+
+# The "?" over heads: yellow on whoever the main quest is about, blue on side quests' people.
+func _tick_markers(delta: float, lines: Array) -> void:
+	_marker_clock -= delta
+	if _marker_clock > 0.0:
+		return
+	_marker_clock = 0.25
+	var wanted := {}
+	var people := get_tree().get_nodes_in_group("quest_npc")
+	for line in lines:
+		var kind: String = line.get("kind", "nav")
+		if kind == "nav":
+			continue
+		var at: Vector3 = line.goal.position
+		var best: Node3D = null
+		var reach := MARK_REACH
+		for body: Node3D in people:
+			if not body.visible:
+				continue
+			var d := Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length()
+			if d < reach:
+				reach = d
+				best = body
+		if best != null and (not wanted.has(best) or kind == "main"):
+			wanted[best] = {"kind": kind, "height": Marker.head_height(best)}
+	if side_quests != null:
+		for mark in side_quests.marks():
+			if not wanted.has(mark.node):
+				wanted[mark.node] = {"kind": "side", "height": mark.get("height", Marker.head_height(mark.node))}
+	for body in markers.keys():
+		if not wanted.has(body) or not is_instance_valid(body):
+			if is_instance_valid(markers[body]):
+				markers[body].queue_free()
+			markers.erase(body)
+	for body in wanted:
+		var marker: Node3D = markers.get(body)
+		if marker == null:
+			marker = Marker.new()
+			marker.target = body
+			add_child(marker)
+			markers[body] = marker
+		marker.kind = wanted[body].kind
+		marker.base_height = wanted[body].height
+
 func cycle_quest() -> void:
 	var lines := quest_lines()
-	if lines.size() < 2:
+	if lines.size() < 2 and tracked != "":
 		return
 	var at := 0
 	for i in range(lines.size()):
 		if lines[i].id == tracked:
 			at = i
-	var next: Dictionary = lines[(at + 1) % lines.size()]
+	var next: Dictionary = lines[(at + 1) % lines.size()] if tracked != "" else lines[0]
 	tracked = next.id
 	hud.show_hint("Đang theo: %s" % next.title, 3.0)
 
@@ -422,7 +516,7 @@ func _tick_route(delta: float) -> void:
 			hud.show_hint("Đã tới %s" % label, 4.0)
 	elif tracked == "bar":
 		guide.follow(road_graph.place_node("cafe"))
-	elif tracked == "story":
+	elif tracked != "job":
 		guide.clear()
 
 func tracks_job() -> bool:

@@ -89,7 +89,13 @@ const AFTERNOON_RECESS := 870.0
 const AFTERNOON_ENDS := 975.0
 const SCHOOL_OUT := 1050.0
 const EVENING := 1050.0
-const QUESTIONS_PER_PERIOD := 3
+# One theory question a session: Tiết 1 in the morning, Tiết 3 in the afternoon. The teacher calls
+# on Peter, asks the subject's question (its `big` list) and explains it, right or wrong.
+const ASK_PERIODS := [0, 2]
+const QUESTIONS_PER_PERIOD := 1
+# Knowledge for the question answered right on his own (with a hint: 1); joining Tiết 4's group work: 1.
+const BIG_KNOWLEDGE := 3
+const GROUP_KNOWLEDGE := 1
 const HOMEWORK_QUESTIONS := 3
 const HOMEWORK_PAY := 5
 const LAB_PAY := 5
@@ -115,6 +121,11 @@ var chess: ClubChess
 var jump: LongJump
 var seat_item: Node3D
 var friends_spot: Node3D
+# The day's goal on screen, unless the phone's Ghi chú stopped following it; the yellow "?" over
+# whichever friend it is about.
+var goal_followed := true
+var goal_mark: Label3D
+const Marker := preload("res://scripts/quest_marker.gd")
 var door_spot: Node3D
 var vending_spot: Node3D
 var chatter_spot: Node3D
@@ -198,6 +209,7 @@ func setup(school: Node3D, seed_value := 0) -> void:
 	world.get_node("HUD").get_child(0).add_child(quiz)
 	quiz.setup()
 	quiz.rng.seed = rng.randi()
+	quiz.answered.connect(_on_quiz_answered)
 	card = Card.new()
 	world.get_node("HUD").get_child(0).add_child(card)
 	card.setup()
@@ -276,6 +288,21 @@ func todays_subjects() -> Array:
 	if chosen.size() < PERIODS.size():
 		chosen = pick_subjects(bank, PERIODS.size(), rng)
 	return chosen
+
+# The period's big question(s); a subject without any falls back to its small questions.
+func pick_big(subject: Dictionary, count: int) -> Array:
+	var pool: Array = subject.get("big", []).duplicate()
+	if pool.is_empty():
+		return pick_questions(subject, count)
+	var chosen := []
+	while chosen.size() < count and not pool.is_empty():
+		chosen.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return chosen
+
+# The teacher talks while explaining a period's answer.
+func _on_quiz_answered(_ok: bool) -> void:
+	if quiz_mode == "lesson" and is_instance_valid(crowd.teacher):
+		crowd.teacher.play("talk")
 
 func pick_questions(subject: Dictionary, count: int) -> Array:
 	var pool: Array = subject.questions.duplicate()
@@ -383,6 +410,7 @@ func _build_break_places() -> void:
 	world.add_child(life)
 	life.setup(world, crowd, {204: lab.stools, 105: library.seats})
 	preload("res://scripts/day/classroom_decor.gd").new().setup(world, life)
+	preload("res://scripts/day/room_dressing.gd").dress_all(world, life)
 	friends_spot = props.spot(CORRIDOR + Vector3(0, 1.0, 0), "E · Nói chuyện với nhóm bạn", talk_friends, Vector3(4.2, 2.0, 1.6))
 	for place in [friends_spot, door_spot, chatter_spot, library_spot]:
 		place.set_available(false)
@@ -572,7 +600,36 @@ func _process(delta: float) -> void:
 			minute = minf(SCHOOL_OUT, minute + delta / AFTER_SECONDS_PER_MINUTE)
 			if minute >= SCHOOL_OUT and not ui_open():
 				go_home()
-	hud.show_goal(goal(), hint(), target())
+	if goal_followed:
+		hud.show_goal(goal(), hint(), target())
+	else:
+		hud.show_goal("", "", Vector3.INF)
+	_mark_goal()
+
+# The yellow "?" over the friend the day's goal is about, if one stands there.
+func _mark_goal() -> void:
+	var at: Vector3 = target() if goal_followed else Vector3.INF
+	var best: Node3D = null
+	if at != Vector3.INF and crowd != null:
+		var reach := 3.5
+		for friend: Node3D in crowd.friends:
+			if not is_instance_valid(friend) or not friend.is_visible_in_tree():
+				continue
+			var d := Vector2(friend.global_position.x - at.x, friend.global_position.z - at.z).length()
+			if d < reach and absf(friend.global_position.y - at.y) < 2.5:
+				reach = d
+				best = friend
+	if best == null:
+		if goal_mark != null:
+			goal_mark.target = null
+			goal_mark.hide()
+		return
+	if goal_mark == null:
+		goal_mark = Marker.new()
+		world.add_child(goal_mark)
+	goal_mark.show()
+	goal_mark.target = best
+	goal_mark.base_height = Marker.head_height(best)
 
 func goal() -> String:
 	match step:
@@ -596,7 +653,7 @@ func hint() -> String:
 	match step:
 		Step.WALK: return "Dãy A, tầng 1 · lớp thứ ba từ trái sang" + (" · trễ giờ rồi!" if minute >= MORNING else " · trống vào lớp lúc %s" % clock_of(MORNING))
 		Step.SIT: return "Ghế giữa, hàng thứ ba · E để ngồi"
-		Step.LESSON: return "Trả lời câu hỏi của %s · 1–4 chọn đáp án" % subjects[period].teacher.to_lower()
+		Step.LESSON: return ("Trả lời câu hỏi của %s · 1–4 chọn đáp án" if period in ASK_PERIODS else "Nghe %s giảng bài") % subjects[period].teacher.to_lower()
 		Step.RECESS: return "Tới %s · tự do · máy bán nước, bảng tin, bạn bè ở hành lang · Tab điện thoại" % clock_of(RECESS_ENDS)
 		Step.BREAK:
 			var extra := []
@@ -709,31 +766,14 @@ func _run_period(index: int) -> void:
 	await _wait(3.6)
 	if not is_instance_valid(quiz):
 		return
-	# How Peter takes part: "answer", "hint" (two wrong answers struck out) or "skip".
-	var mode := "answer"
-	if index == 2:
-		mode = await _called_on(subject)
+	if index in ASK_PERIODS:
+		await _ask_question(subject)
 	elif index == 3:
-		mode = await _group_work(subject)
-	var got := 0
-	var of := 0
-	if mode != "skip":
-		quiz_mode = "lesson"
-		quiz.hinted = mode == "hint"
-		quiz.open("%s · %s" % [subject.title, subject.teacher], pick_questions(subject, QUESTIONS_PER_PERIOD))
-		var result: Array = await quiz.finished
-		quiz.hinted = false
-		got = result[0]
-		of = result[1]
-	right += got
-	asked += of
-	var learned := got if mode == "answer" else got / 2
-	State.learn(gear, learned)
-	_save_gear()
+		await _group_work(subject)
+	else:
+		world.progression.subtitle(subject.teacher, line("lecture", "%s giảng bài, cả lớp chép bài" % subject.teacher.to_lower()), 4.0)
+		await _wait(4.2)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if of > 0:
-		var verdict := "Tốt lắm, cả lớp học theo bạn này." if got == of else ("Được, nhưng về ôn lại nhé." if got > 0 else "Không sao, cô giảng lại cho cả lớp.")
-		world.progression.subtitle(subject.teacher, "Đúng %d/%d câu. %s%s" % [got, of, verdict, (" · +%d kiến thức" % learned) if learned > 0 else ""], 3.0)
 	if is_instance_valid(crowd.teacher):
 		crowd.teacher.play("idle")
 	await _wait(2.2)
@@ -847,24 +887,37 @@ func _late_morning() -> void:
 				await ask(teacher, line("lab_missing_stop", "%s kết thúc câu chuyện, bảo cả lớp chuẩn bị nghỉ trưa" % teacher), ["Dạ"])
 	_save_gear()
 
-# Tiết 3: the teacher calls on Peter.
-func _called_on(subject: Dictionary) -> String:
-	var picked := await ask(subject.teacher, line("called_on", "%s gọi Peter lên trả lời" % subject.teacher.to_lower()), ["Trả lời", "Xin gợi ý", "Không biết"])
-	if picked == 2:
-		await ask(subject.teacher, line("called_dont_know", "%s giảng lại cho cả lớp" % subject.teacher.to_lower()), ["Ngồi xuống"], "Không trả lời thì không có điểm kiến thức tiết này")
-		return "skip"
-	return "hint" if picked == 1 else "answer"
+# Tiết 1 and Tiết 3: the teacher calls on Peter ("Xin mời em trả lời"), asks one theory question and
+# explains it. Peter can ask for a hint (two wrong answers struck out) or say he doesn't know.
+func _ask_question(subject: Dictionary) -> void:
+	quiz_mode = "lesson"
+	quiz.hinted = false
+	# The teacher's line moves into the quiz's speech box: no subtitle under it.
+	world.progression.subtitle_label.hide()
+	quiz.call_line = line("called_on", "%s mời Peter trả lời" % subject.teacher.to_lower())
+	quiz.open(subject.title, pick_big(subject, QUESTIONS_PER_PERIOD), subject.teacher, true)
+	var result: Array = await quiz.finished
+	var got: int = result[0]
+	right += got
+	asked += result[1]
+	var learned := (1 if quiz.hinted else BIG_KNOWLEDGE) if got > 0 else 0
+	quiz.hinted = false
+	State.learn(gear, learned)
+	_save_gear()
+	if learned > 0:
+		hud.show_tip("+%d kiến thức" % learned, 3.0)
 
-# Tiết 4: group work, then the short test with it.
-func _group_work(subject: Dictionary) -> String:
-	var picked := await ask("Bài tập nhóm · %s" % subject.title, line("group_work", "cả lớp chia nhóm làm bài, nộp bài kiểm tra ngắn"), ["Tham gia làm bài", "Quan sát"])
+# Tiết 4: group work, no question.
+func _group_work(subject: Dictionary) -> void:
+	var picked := await ask("Bài tập nhóm · %s" % subject.title, line("group_work", "cả lớp chia nhóm làm bài"), ["Tham gia làm bài", "Quan sát"])
 	if picked == 0:
 		State.mark(gear, "group_work_joined")
+		State.learn(gear, GROUP_KNOWLEDGE)
 		_save_gear()
-		return "answer"
+		hud.show_tip("+%d kiến thức" % GROUP_KNOWLEDGE, 3.0)
+		return
 	State.note(gear, "group_work_seen", "Bài tập nhóm", line("group_work_watch", "ghi lại cách nhóm khác làm bài"), true)
 	_save_gear()
-	return "skip"
 
 # The afternoon break, in the seat: a classmate asks for help, a notice on the phone.
 # The afternoon break, in the seat: no menus; a classmate chats and the school's notice arrives on
@@ -1166,6 +1219,7 @@ func ask_homework(source := "careful") -> void:
 		return
 	quiz_mode = "homework"
 	quiz.hinted = picked == 1
+	world.progression.subtitle_label.hide()
 	quiz.open("Bài tập · %s" % homework_subject.title, pick_questions(homework_subject, HOMEWORK_QUESTIONS))
 	var result: Array = await quiz.finished
 	quiz.hinted = false

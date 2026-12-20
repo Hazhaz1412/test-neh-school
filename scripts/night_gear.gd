@@ -34,7 +34,9 @@ static func fresh() -> Dictionary:
 		# each person feels about Peter, and what he has noted down (seen or only heard).
 		"knowledge": 0, "flags": {}, "relations": {}, "notes": [],
 		# The day's four subjects, picked at home in the morning so the phone can show the timetable.
-		"today_subjects": []}
+		"today_subjects": [],
+		# Side quests from people in town (scripts/town/side_quests.gd): quest id -> step, -1 = done.
+		"side_quests": {}}
 
 # Mười Gió's goods are a task, not luggage: owning them never takes a bag slot by day.
 const BLACK_MARKET := [

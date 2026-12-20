@@ -306,7 +306,9 @@ func _pick_place(id: String) -> void:
 		destination_picked.emit(destination, destination_label)
 
 func _pick_school() -> void:
-	set_destination(graph.stop_near(SCHOOL_GATE, "Đường Đồng Muối"), SCHOOL_LABEL)
+	if not graph.place_nodes.has("school"):
+		graph.place_nodes["school"] = graph.lasting_stop_near(SCHOOL_GATE, "Đường Đồng Muối")
+	set_destination(graph.place_nodes["school"], SCHOOL_LABEL)
 	if destination >= 0:
 		destination_picked.emit(destination, destination_label)
 

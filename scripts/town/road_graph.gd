@@ -278,6 +278,15 @@ func set_here(p: Vector2) -> int:
 	_here_mark = checkpoint()
 	return stop_near(p)
 
+# A stop that must stay (a place added once the day is under way: the school gate on the phone's
+# map, Mười Gió's porch). Made after set_here's checkpoint it would be released with "you are
+# here", so that node goes first; the next set_here makes a new one above it.
+func lasting_stop_near(p: Vector2, road_name := "") -> int:
+	if _here_mark >= 0:
+		release(_here_mark)
+		_here_mark = -1
+	return stop_near(p, road_name)
+
 func place_node(id: String) -> int:
 	return place_nodes.get(id, -1)
 

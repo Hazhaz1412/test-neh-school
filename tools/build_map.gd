@@ -507,7 +507,7 @@ func student_desk(pos: Vector3, yaw := PI, computer := false) -> void:
 		prop("computerScreen", pos + Vector3(0, 0.78, 0), 0.48, yaw, false)
 		prop("computerKeyboard", pos + Vector3(0, 0.78, 0.28), 0.04, yaw, false)
 
-func furnish_room(x: float, z: float, width: float, depth: float, number: int, kind: String, variant: int) -> void:
+func furnish_room(x: float, z: float, width: float, depth: float, number: int, kind: String, _variant: int) -> void:
 	var front := z - depth * 0.5
 	var left := x - width * 0.5
 	var right := x + width * 0.5
@@ -517,19 +517,9 @@ func furnish_room(x: float, z: float, width: float, depth: float, number: int, k
 			for row in range(rows):
 				for col in range(4):
 					var offset: float = [-4.5, -2.2, 2.2, 4.5][col]
-					var p := Vector3(x + offset, 0, front + 4.0 + row * 2.3)
-					if kind == "classroom" and variant % 3 == 1:
-						# Facing pairs form work islands, separated by wide aisles.
-						p.z = front + 4.0 + (row / 2) * 4.2 + (row % 2) * 1.5
-						student_desk(p, 0.0 if row % 2 == 0 else PI)
-					elif kind == "classroom" and variant % 3 == 2:
-						# U arrangement: leave a broad discussion space in the middle.
-						if col == 1 or col == 2:
-							if row != rows - 1:
-								continue
-						student_desk(p, PI if col in [1, 2] else (-PI / 2 if col == 0 else PI / 2))
-					else:
-						student_desk(p, PI, kind == "computer")
+					# Rows facing the board, two columns each side of the middle aisle, as every
+					# classroom here is set out.
+					student_desk(Vector3(x + offset, 0, front + 4.0 + row * 2.3), PI, kind == "computer")
 			prop("deskTeacher", Vector3(x, 0, front + 1.6), 0.79)
 			box(architecture, "Blackboard", Vector3(x, 1.9, front + 0.20), Vector3(minf(8, width - 2), 1.6, 0.07), trim_mat, false)
 			sign_text(architecture, "%s / %d" % [ROOM_TITLES[kind], number % 1000], Vector3(x, 1.95, front + 0.25), 0, 26)
@@ -563,11 +553,14 @@ func furnish_room(x: float, z: float, width: float, depth: float, number: int, k
 					prop("cardboardBoxClosed", Vector3(x - 2.5, 0.9, front + 4 + row * 2), 0.65, 0, false)
 				prop("coatRackStanding", Vector3(right - 1.2, 0, z + depth * 0.5 - 2), 1.8)
 		"lab", "art":
-			for row in range(3):
-				for side in [-1, 1]:
-					var p := Vector3(x + side * 3.8, 0, front + 4 + row * 3.5)
-					student_desk(p, -side * PI / 2)
-					student_desk(p + Vector3(0, 0, 1.4), side * PI / 2)
+			# Rows facing the teacher's desk; the art room's begin further back, behind the easels
+			# and the still life it sets out by day (scripts/day/room_dressing.gd).
+			var first := 7.2 if kind == "art" else 4.5
+			var rows := mini(4, int((depth - first - 2.5) / 2.4) + 1)
+			for row in range(rows):
+				for offset in [-4.4, -2.6, 2.6, 4.4]:
+					var p := Vector3(x + offset, 0, front + first + row * 2.4)
+					student_desk(p, PI)
 					if kind == "lab":
 						box(furniture, "LabTray", p + Vector3(0, 0.81, 0), Vector3(0.55, 0.07, 0.35), dark_mat, false)
 						for col in range(3):

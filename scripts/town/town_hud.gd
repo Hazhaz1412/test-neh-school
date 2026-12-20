@@ -192,6 +192,8 @@ func _draw_map() -> void:
 		draw_circle(to_map(at, centre), 5.0, Color(0.16, 0.30, 0.46))
 		var label_at: Vector2 = to_map(at, centre) + (Vector2(-46, -12) if place.id == "stall" else Vector2(8, 5))
 		draw_string(font, label_at, place.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.10, 0.20, 0.32))
+	if world.get("bus_line") != null:
+		world.bus_line.draw_on_map(self, centre)
 	var school := to_map(Vector2(264, 26), centre)
 	draw_circle(school, 6.0, Color(0.48, 0.10, 0.10))
 	draw_string(font, school + Vector2(-60, 24), "Trường NEH", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.48, 0.10, 0.10))

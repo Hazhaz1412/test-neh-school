@@ -121,6 +121,7 @@ func _person(look: String, at: Vector3, face: Vector3, motion := "idle", height 
 	var d := face - at
 	body.rotation.y = atan2(d.x, d.z)
 	people.append(body)
+	body.add_to_group("quest_npc")
 	return body
 
 func start(kind: String) -> void:

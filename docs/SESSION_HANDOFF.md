@@ -148,7 +148,7 @@ Màn hình đầu đổi tên thành **Dream School** (chơi chữ). Bỏ hẳn 
 
 ## Ngày 2 · Ở trường (2026-12-19)
 
-Chương mới giữa giấc mơ đồng cỏ và Đêm 2 (`day2` trong `game_progress.gd`, meta `school_day`). Lời thoại, manh mối, tin đồn và truyện tranh đều là **chữ giữ chỗ** trong `data/school_day.json`; người dùng sẽ tự viết. Câu hỏi các môn ở `data/class_questions.json` (6 môn × 8 câu, đáp án đúng đứng đầu, game tự xáo).
+Chương mới giữa giấc mơ đồng cỏ và Đêm 2 (`day2` trong `game_progress.gd`, meta `school_day`). Lời thoại, manh mối, tin đồn và truyện tranh đều là **chữ giữ chỗ** trong `data/school_day.json`; người dùng sẽ tự viết. Câu hỏi các môn ở `data/class_questions.json`: Có 7 môn: Lý, Hóa, Sinh, Toán, Giải thuật, Lập trình, Lịch sử. Mỗi môn có `questions` là 8 câu nhỏ (dùng cho bài tập) và `big` là 3 câu lý thuyết ngắn cho các tiết học (kiểu «Vua Hàm Nghi lên ngôi năm nào», «x + 1 = 2 thì x = ?»). Đáp án đúng luôn đứng đầu, game tự xáo. Câu lớn có `notes`, là lời giải thích cho từng đáp án, và `explain`, là cách giải đầy đủ.
 
 Mạch chơi theo bản flow người dùng gửi (PART 2–12), người chơi tự đi hết. Tên nhân vật giữ nguyên. Mọi lời thoại lấy qua `day_state.line(story, key, about)`; khóa chưa viết thì hiện `[lời thoại giữ chỗ · about]`. Theo yêu cầu (2026-12-19), mọi lời thoại, manh mối, tin nghe lỏm, trang truyện và việc phụ đã có **bản viết tạm** bám theo mô tả của từng khóa (`"lines"` và các mục trong `data/school_day.json`), không còn chữ giữ chỗ trong game. Người dùng sửa thẳng trong file, không cần sửa code. Chân dung trong hộp thoại đổi theo người nói (`town_choices.talk`, dòng `[tên, lời, look]`; `day_state.LOOKS`). Danh sách 85 khóa cần viết nằm ở `"_lines_keys"` trong `data/school_day.json`, lời viết xong bỏ vào `"lines"`.
 
@@ -156,7 +156,7 @@ Mạch chơi theo bản flow người dùng gửi (PART 2–12), người chơi 
    - tin nhắn nhóm trong Tili, mở chat thì bật cờ `day2_phone_checked`;
    - lịch học trong app **Lịch** (`phone_schedule.gd`, dạng thời khóa biểu theo giờ), mở thì bật `day2_schedule_checked` và ghi vào sổ.
    Học sinh đi trên đường Đồng Muối, ghế đá có bạn ngồi. **Cổng trường mở** (cánh cổng quay vào trong, `town_builder._school()` khi có meta `school_day`). Vào cổng thì sang `school_runtime.tscn`, giữ giờ thị trấn.
-2. **Thời khóa biểu** (`school_day.gd`, `PERIODS`): Tiết 1 07:30–09:00 → giải lao 09:00–09:15 → Tiết 2 09:15–11:00 → hoạt động 11:00 (cô lab) → nghỉ trưa 12:00–13:00 → Tiết 3 13:00–14:30 → nghỉ ngắn → Tiết 4 14:45–16:15 → bàn nhóm → 16:30–17:30 CLB, xe buýt. Mỗi tiết một môn ngẫu nhiên, 3 câu trắc nghiệm. Có gợi ý (gạch 2 đáp án sai, nửa điểm kiến thức). Tiết 3 có thể bị gọi lên bảng, tiết 4 làm nhóm. Sau tiết là thầy cô hỏi thêm, bạn cùng bàn nói chuyện (hỏi chuyện bạn mất tích chỉ mở khi đã kiểm tra điện thoại sáng nay).
+2. **Thời khóa biểu** (`school_day.gd`, `PERIODS`): Tiết 1 07:30–09:00 → giải lao 09:00–09:15 → Tiết 2 09:15–11:00 → hoạt động 11:00 (cô lab) → nghỉ trưa 12:00–13:00 → Tiết 3 13:00–14:30 → nghỉ ngắn → Tiết 4 14:45–16:15 → bàn nhóm → 16:30–17:30 CLB, xe buýt. Mỗi tiết một môn ngẫu nhiên. Cả ngày chỉ có **2 câu hỏi**: Tiết 1 (buổi sáng) và Tiết 3 (buổi chiều), mỗi tiết 1 câu lý thuyết. Diễn tiến một câu: giáo viên nói «Xin mời em trả lời» (khóa `called_on`), người chơi chọn «Dạ, em xin trả lời», «Xin gợi ý» (gạch 2 đáp án sai) hoặc «Em không biết». Sau đó giáo viên đọc câu hỏi, 4 đáp án hiện trên thẻ bên phải. Đúng, sai hay không trả lời thì giáo viên cũng giải thích, trong một khung hội thoại riêng chia trang: trang 1 nói về đáp án vừa chọn, trang 2 là đáp án đúng và lý do. Không có hẹn giờ, người chơi bấm Enter để qua trang. Kiến thức: đúng +3, dùng gợi ý mà đúng +1, sai hoặc không biết 0. Tiết 2 chỉ nghe giảng (khóa `lecture`). Tiết 4 làm bài nhóm, không hỏi; tham gia được +1. Bài tập vẫn là 3 câu nhỏ, tự chuyển câu. Tiết 3 có thể bị gọi lên bảng, tiết 4 làm nhóm. Sau tiết là thầy cô hỏi thêm, bạn cùng bàn nói chuyện (hỏi chuyện bạn mất tích chỉ mở khi đã kiểm tra điện thoại sáng nay).
 3. **Giờ nghỉ không có bảng lựa chọn** (yêu cầu 2026-12-19): giải lao 09:00, nghỉ trưa, nghỉ giữa giờ chiều và sau giờ học đều để người chơi tự đi. Nói chuyện với bạn, máy bán nước (mỗi lần bấm 1 lon, 1$), bảng tin chỉ hiện phụ đề và ghi sổ, không có menu. Nhóm bạn liên lạc bằng **tin nhắn** trong điện thoại ở trường (`day_phone.gd`: Tab mở, Esc đóng; có Tili, app Lịch, đồng hồ theo giờ trong game).
 4. **Nghỉ trưa**: Bơ Tồ nhắn "Trưa đi ăn không? Tiện đi điều tra phòng câu lạc bộ luôn." và việc tìm 3 manh mối bắt đầu ngay. Các hoạt động (căn-tin, thư viện, lab, cờ, truyện, nhảy xa) vẫn mở bằng E ở đúng chỗ, giới hạn 1 việc chính + 1 việc ngắn (bị chặn thì chỉ hiện gợi ý). Nghỉ giữa giờ chiều: thông báo của trường gửi vào chat "Trường NEH".
 5. **16:15 tan học**: tự do. Ba Rô nhắn "Ra chỗ cũ không?", trả lời ngay trong chat bằng nút **Ok / Không đi** (`phone.ask`, `hangout`).
@@ -165,6 +165,14 @@ Mạch chơi theo bản flow người dùng gửi (PART 2–12), người chơi 
 6. **Sau giờ học**: các CLB đông nhất. **Xe buýt đưa đón đỗ ngoài cổng** (`SCHOOL_BUS`). E ở cổng (`BUS_GATE`) để lên xe về Bến Trầu; 17:30 thì tự về.
 7. **17:30 thị trấn** (`school_evening.gd`): làm thêm (giao hàng, cà phê, sửa đồ ở chợ, sắp sách ở sạp sách). **20:30 họp nhóm** trước quán nước (hoặc nhắn qua điện thoại tới 21:30): chia sẻ manh mối (tất cả / đã kiểm chứng / giữ lại / hỏi từng người), rồi chọn *tối nay* hay *để khi khác* (`night_plan`, cờ `night2_*`). *Tối nay*: 22:00 vào cổng là Đêm 2. *Để khi khác*: cổng khóa, về ngủ sang ngày sau.
 8. **Khéo léo** làm bước chân ở Đêm 2 nhẹ hơn, tối đa 30% (`player.quiet_skill`).
+9. **Nối Ngày 2 → Đêm 2** (2026-12-20, `scripts/cement/night_brief.gd`, `night_phone.gd`):
+   - **Túi đồ**: pin, sơ cứu, phấn mua ở tiệm trong buổi tối mang vào Đêm 2 (đèn pin, máy ảnh nếu còn, rồi đồ đã mua; luôn chừa 1 ô cho cây rìu). Phấn ném ra là mồi nhử như lon. Hết đêm, đồ chưa dùng về lại túi, cờ `night2_done`.
+   - **Manh mối thành gợi ý**: ghi chú/tin đồn ban ngày khớp với bước của đêm thì hiện dưới gợi ý "Ghi chú ban ngày: …" (chưa xác minh thì ghi rõ). Bảng `LEADS`: tin đồn r3 → bước xem chỗ thay đổi; ảnh CLB và tin đồn r5 → bước tìm nhà kho; tin đồn r4 → bước phá tường.
+   - **Nhóm hỗ trợ qua điện thoại** (Tab, chỉ chơi đơn): theo cách chia sẻ ở buổi họp. *Chia sẻ toàn bộ*: nhắn khi vào trường, mỗi bước mới, khi bác bảo vệ ra sân / vào nhà, khi bị bắt. *Chỉ đã xác minh* (hoặc chưa chọn): chỉ báo bác bảo vệ ra / vào. *Giữ lại*: chỉ một tin lúc đầu. Điện thoại có Tili nhóm và Ghi chú (mục tiêu đêm). Lời nhắn là bản viết tạm, khóa `night_*` trong `data/school_day.json`.
+   - **Hoãn tối đa 1 lần**: chọn "Để khi khác" thì đánh dấu `night2_postponed_once`; buổi họp lần sau chỉ còn "10 giờ tối nay".
+   - **Giờ**: gặp nhóm 22:00 ở cổng, màn chuyển cảnh "22:30 · Lẻn vào trường" khớp đồng hồ Đêm 2.
+   - **Kết đêm**: lấy ảnh trong két, cất ảnh thì bước mới "Mang tấm ảnh ra khỏi trường" (dấu chỉ về chỗ trèo vào cạnh chốt bảo vệ, `EXIT_AT`), E "Trèo ra ngoài" thì nhóm nhắn rồi mới "HẾT CHƯƠNG".
+   - Kiểm tra: `tools/validate_night2_link.gd` (21). Ảnh: `tools/capture_night2_link.gd` ra `docs/night2-link-*.png`.
 
 Dữ liệu lưu thêm trong `night_gear` (`day_state.gd`): `knowledge`, `flags`, `relations`, `notes` (ghi chú, có cờ đã kiểm chứng), `today_subjects`.
 
@@ -176,16 +184,30 @@ Dữ liệu lưu thêm trong `night_gear` (`day_state.gd`): `knowledge`, `flags`
 - Sau mỗi ca: 40% nghe được thông tin ẩn về vụ án (ca đầu luôn có), ghi vào ghi chú `job_info_1..4` ở dạng **chưa kiểm chứng**.
 - Cụ ông dùng `Male_Adult_14:grey`: hậu tố `:grey` trong `town_person.gd` làm bạc tóc bằng shader, vì bộ Rocketbox không có người già.
 
+**Nhiệm vụ, dấu ? và app Ghi chú** (2026-12-20):
+- Dấu **?** trên đầu (`scripts/quest_marker.gd`, Label3D billboard nhấp nhô): **vàng** là nhiệm vụ chính, **xanh** là nhiệm vụ phụ. Ở thị trấn, `town_world._tick_markers` gắn dấu vào người trong nhóm `quest_npc` đứng gần mục tiêu của từng tuyến (trong 3,5 m), cộng với người giao việc của nhiệm vụ phụ chưa nhận. Ở trường (Ngày 2), dấu vàng ở người bạn mà mục tiêu đang chỉ tới (`school_day._mark_goal`).
+- **Nhiệm vụ phụ nhận từ người trong phố** (`scripts/town/side_quests.gd`, dữ liệu `QUESTS`, lời thoại tạm, không dính vụ án): *Lá thư gửi nhầm* (Cô Hoa → Anh Phúc, +5$), *Nải chuối cho Bác Lực* (Chị Mai → Bác Lực, +3$), *Chùm chìa khóa bị rơi* (Cô Năm trước tiệm Bà Sáu: tìm chìa khóa ở chợ rồi mang về, +4$). Nói chuyện thì có "Nhận việc" hoặc "Để sau". Tiến độ lưu ở khoá `side_quests` của `night_gear`. Việc phụ sau ca làm (`job_events.gd`), giao hàng và pha chế cũng tính là nhiệm vụ phụ.
+- **App Ghi chú** (`scripts/home/phone/phone_notes.gd`, icon "Ghi chú" trên điện thoại): liệt kê nhiệm vụ chính, nhiệm vụ phụ đang nhận, và "Đã xong". Mỗi lúc theo dõi **tối đa 1** nhiệm vụ: chỉ nhiệm vụ đó hiện trên màn hình chính (dòng mục tiêu, la bàn, đường đi). Bấm lại để bỏ theo dõi, màn hình trống. Nhiệm vụ vừa nhận thì tự được theo dõi; T vẫn đổi nhanh. Ở trường, Ghi chú có nhiệm vụ của ngày (`day_phone.gd`), bỏ theo dõi thì ẩn mục tiêu.
+- Kiểm tra: `tools/validate_side_quests.gd` (22). Ảnh: `tools/capture_side_quests.gd` ra `docs/quests-*.png` (cần display).
+
 **Tili kiểu app chat** (`phone_tili.gd`): nhóm (trạng thái có "thành viên" hoặc dấu phẩy) hiện avatar và tên màu ở tin đầu của mỗi lượt. Đầu chat có nhãn "Hôm nay". Nút trả lời nhanh chỉ hiện ở đúng cuộc trò chuyện vừa nhắn tới (`replies_for`).
 
 **Xe buýt thị trấn** (`scripts/town/town_shuttle.gd`): chạy qua lại giữa Cổng Trường NEH và Bến Trầu · Hẻm 31, khoảng 233 m. Mỗi trạm có biển, E để đi, chuyến đi mất 7 phút. **Bản đồ điện thoại** có khu trường và nút "Trường THPT NEH" (`phone_maps.gd`).
+
+**Xe buýt công cộng Tuyến 01** (`scripts/town/town_bus.gd`, 2026-12-20):
+- 2 xe chạy vòng một chiều, khoảng 990 m, chỉ trên đường lớn (không vào hẻm): Cổ Đằng → Bến Trầu (lên phía bắc) → Lò Than → Phố Chợ → Hàng Cau → Gò Sậy → Cổ Đằng. Đi bên phải, vào cua bằng đường cong (`CORNER` 9 m), giảm tốc khi cua, tối đa 9 m/s.
+- 8 trạm (`STOPS`): Bưu Điện · Hẻm 5, Ship Siêu Siêu Tốc · Hẻm 27, Cà Phê Bến Sông, Lò Than · Hẻm 12, Phố Chợ · Hẻm 8, Chợ Bến Trầu, Hàng Cau · Hẻm 40, Đường Gò Sậy. Mỗi trạm có cột, biển cam "TRẠM XE BUÝT / TUYẾN 01 / tên trạm" và ghế chờ, trên vỉa hè bên phải chiều xe chạy. Xe đỗ 9 giây, chờ thêm (tối đa 24 giây) khi người chơi đứng ở trạm.
+- Xe phanh khi có người chơi, xe kia, xe đưa đón hoặc xe van trong làn phía trước; chặn lâu thì bấm còi. Xe máy và van của `town_traffic.gd` dừng sau xe buýt (`blockers`).
+- Ở trạm: E hiện thời gian chờ ước tính; khi xe đỗ thì E để lên (vé 1$). Trên xe: camera bám sau xe (chuột để nhìn quanh), đồng hồ vẫn chạy, E bấm chuông xuống ở trạm kế, hoặc xuống ngay khi xe đang đỗ. Xe máy để lại ở trạm lên.
+- Bản đồ giấy (M) vẽ tuyến màu cam, các trạm và vị trí xe (`draw_on_map`).
+- Kiểm tra: `tools/validate_town_bus.gd` (26). Ảnh: `tools/capture_town_bus.gd` ra `docs/bus-{stop,sign,ride,map}.png` (cần display).
 
 Trường đông người (`school_life.gd`):
 - giờ học khoảng 300 người;
 - giải lao và trưa: thêm học sinh đi lại (`BREAK_WALKERS`), khoảng 156 người;
 - chiều là giờ CLB đông nhất: CLB ngoài sân, phòng, nhảy xa, đi lại, khoảng 217 người, 26 người đang đi.
 
-Chỉ người trong 42 m và cùng tầng mới hiện. Các phòng học có trang trí (`classroom_decor.gd`, 18 phòng): băng rôn trên bảng, đồng hồ, nội quy, bảng tin lớp, 4 quạt trần.
+Chỉ người trong 42 m và cùng tầng mới hiện. Các phòng học có trang trí (`classroom_decor.gd`, 18 phòng): băng rôn trên bảng, đồng hồ, nội quy, bảng tin lớp, 4 quạt trần. Sau đó `room_dressing.gd` bày từng loại phòng (27 phòng, chỉ ban ngày, bỏ qua 105/106/108/204/206): rèm cửa sổ (không che bảng), bình chữa cháy; phòng học có đồ trên bàn GV, sĩ số/trực nhật bằng phấn, góc thư viện lớp, góc vệ sinh, loa, chậu cây; giảng đường thêm máy chiếu, màn chiếu, bục; phòng máy thêm tủ mạng, điều hoà, nội quy; mỹ thuật có giá vẽ quanh mẫu tĩnh vật, tranh treo; âm nhạc có piano, trống, đàn guitar, giá nhạc, bảng khuông nhạc, tấm tiêu âm; thí nghiệm có tủ hút, bồn rửa, tủ hoá chất, bảng tuần hoàn; phòng GV có bàn họp, tủ locker, lịch công tác, cây nước; y tế có rèm giường, tủ thuốc, cân. Phòng lớn có tủ thấp dọc tường. Mỗi phòng gộp thành vài mesh (màu theo đỉnh) để nhẹ máy. Bàn học (sinh trong `tools/build_map.gd`): mọi phòng học, phòng máy, giảng đường xếp hàng quay lên bảng (đã bỏ kiểu đảo và chữ U); phòng thí nghiệm, mỹ thuật cũng xếp hàng quay về bàn giáo viên, mỹ thuật bắt đầu sau giá vẽ. Đã build lại map, bake lại navigation đêm và Đêm 1.
 
 Giao diện ban ngày dùng chung kiểu UI của cả game (bản ở PR gần nhất): khung tối viền xanh ngọc như hộp thoại, chữ Grenze màu kem, phím màu vàng. Người dùng đã yêu cầu (2026-12-19) không dùng kiểu "trường học" (giấy vở, Quicksand, navy) mà theo UI cũ. `scripts/day/school_ui.gd` giữ tên hằng cũ (PAPER = nền khung, INK = chữ, BLUE = màu nhấn) nhưng mang màu và font của UI cũ; biển trong thế giới (`day_props.gd` plaque) vẫn dùng Quicksand qua `sign_font()`.
 
@@ -194,7 +216,7 @@ Giao diện ban ngày dùng chung kiểu UI của cả game (bản ở PR gần 
 - dưới trái: ví, khéo léo, manh mối, thanh thể lực (tia sét + thanh xám như ban đêm);
 - bảng phím bên phải (`key_hints.gd`) hiện phím ban ngày, ẩn khi đang mở quiz/card/phiếu/cờ.
 
-Card (`day_card.gd`), câu hỏi trên lớp (`class_quiz.gd`) và phiếu thực hành (`circuit_puzzle.gd`) là khung tối như bảng lựa chọn của truyện; phiếu thực hành giữ lưới mờ và sơ đồ mạch. Màn chuyển tiết là chữ kem trên nền đen như banner thị trấn.
+Card (`day_card.gd`), câu hỏi trên lớp (`class_quiz.gd`: tên giáo viên trên thẻ vàng, khung thoại ở dưới bên trái, 4 thẻ đáp án xếp so le ở bên phải, lớp học vẫn nhìn thấy phía sau) và phiếu thực hành (`circuit_puzzle.gd`) là khung tối như bảng lựa chọn của truyện; phiếu thực hành giữ lưới mờ và sơ đồ mạch. Màn chuyển tiết là chữ kem trên nền đen như banner thị trấn.
 
 Phòng và chuyển cảnh ban ngày:
 - **Phòng bảo vệ A-106 giống hệt Đêm 2.** `camera_system.gd` có `setup_day()`: dựng phòng, 9 camera, màn hình chiếu hình thật, tủ máy chủ, bàn trà, tủ sắt, nhưng không chạy logic canh gác (`day_mode`). Bác bảo vệ ngồi trực, E để chào (lời thoại giữ chỗ). `school_life.gd` bỏ A-106 khỏi danh sách lớp.
@@ -267,6 +289,16 @@ Tin nhắn hub → game: `door_bang`, `phone` (`on`), `phone_input`, `contact` (
 - Dự án co giãn canvas: test gửi chuột phải đổi sang tọa độ cửa sổ bằng `root.get_final_transform()` (xem `tools/validate_phone.gd`).
 - Sau `change_scene_to_file` scene rời cây ngay; đổi scene từ trong xử lý input thì dùng `call_deferred`.
 - Bản build phải dùng `tools/package_build.sh`: hub, `data/` và ảnh `docs/` nằm cạnh file chạy.
+
+## Trạng thái kiểm thử (2026-12-20)
+
+Chạy cả 63 validator (trừ `validate_cloud` cần AWS thật) và 3 test hub, mỗi test một thư mục save riêng (`XDG_DATA_HOME`). Qua tất cả, trừ:
+- `validate_runtime.gd`, `validate_chess_play.gd`: đỏ từ trước (xem bên dưới).
+- `validate_night_one.gd`: 1 kiểm tra "cả đội bị bắt cùng lúc thì thua đêm" đỏ, có cả trên scene cũ.
+- `validate_arg_bridge.gd` chỉ chạy qua `node hub/test/game_link.js` (test này qua).
+- `validate_caro_ai.gd` chạy **không** kèm `--fixed-fps 60` (đợi theo khung hình, có `--fixed-fps` thì luồng tìm nước chưa kịp xong).
+- `validate_dream.gd` có thể trượt khi chạy song song nhiều test (máy chậm); chạy riêng thì qua.
+Đã sửa: `validate_menu.gd` tính thêm nút "Chơi mạng · Đêm 1" trong danh sách chương; bảo vệ Đêm 2 tính lại đường đi khi bản đồ dẫn đường đã đồng bộ (trước đó đi thẳng xuyên tường tới điểm đầu tiên).
 
 ## Trạng thái kiểm thử (2026-11-09)
 

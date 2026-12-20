@@ -139,6 +139,11 @@ func run() -> void:
 	var maps: Control = town.phone.maps
 	maps._pick_school()
 	check(maps.destination >= 0 and maps.destination_label == "Trường THPT NEH" and maps.place_buttons.has("school"), "The phone's map knows the school")
+	check(not maps.nav.is_empty() and maps.destination < town.road_graph.positions.size(), "...and plans the way there")
+	# "You are here" moving on (the HUD guide, the next trip) must not take the school's stop with it.
+	town.road_graph.set_here(Vector2(town.player.global_position.x, town.player.global_position.z))
+	maps._pick_school()
+	check(maps.destination < town.road_graph.positions.size() and not maps.nav.is_empty(), "Picking the school again still finds it")
 	if had_save:
 		var file := FileAccess.open(Gear.PATH, FileAccess.WRITE)
 		file.store_buffer(saved_bytes)

@@ -17,6 +17,9 @@ const CementSafe := preload("res://scripts/cement/cement_safe.gd")
 const ChapterEnd := preload("res://scripts/cement/chapter_end.gd")
 const PrincipalComputer := preload("res://scripts/cement/principal_computer.gd")
 const CameraSystem := preload("res://scripts/cement/camera_system.gd")
+const Brief := preload("res://scripts/cement/night_brief.gd")
+const NightPhone := preload("res://scripts/cement/night_phone.gd")
+const State := preload("res://scripts/day/day_state.gd")
 const START := Vector3(12, 0.05, 75.2)
 # 22:30 to 06:00 at 4 real seconds per game minute.
 const SECONDS_PER_MINUTE := 4.0
@@ -39,7 +42,7 @@ const HEAR_WALL_OUTSIDE := 22.0
 # A wall half broken is seen from this close, if nothing is in the way.
 const SEE_WALL := 9.0
 # Noises that are not the player's own (a thrown can, the alarm clock): the guards go and look.
-const DECOYS := ["can", "alarm"]
+const DECOYS := ["can", "alarm", "decoy"]
 # The axe's place in the bag: the second slot (key 2).
 const AXE_SLOT := 1
 const WALL_LOOK := Vector3(-33.0, 0.05, -40.4)
@@ -52,8 +55,10 @@ const STEPS := [
 	["Tìm dụng cụ phá tường ở nhà kho vườn sau", "Vườn sau, phía sau dãy B · cây rìu trên bàn"],
 	["Phá lớp xi măng khi bác bảo vệ ra sân", "Đục một lỗ đủ chui qua (ngồi xuống) trước khi bác quay vào"],
 	["Mở két sắt bằng mã trên tờ giấy", ""],
-	["Đã có tấm ảnh trong két sắt", "Mặt sau ghi ngày 13/12/2010 · E ở két để xem lại"],
+	["Mang tấm ảnh ra khỏi trường", "Cổng chính, chỗ đã trèo vào · đừng để bác bảo vệ thấy"],
 ]
+# Where Peter climbed in, by the gate booth: the way out once the photo is his.
+const EXIT_AT := Vector3(12.0, 0.05, 76.4)
 const TIPS := [
 	"F: bật / tắt đèn pin · Bác bảo vệ thấy ánh đèn từ rất xa",
 	"C: ngồi xuống để đi êm · Chạy (Shift) gây tiếng động",
@@ -89,8 +94,16 @@ var cameras: Node
 var computer: Node
 # He heard the axe and is on his way to look.
 var wall_alarm := false
-# The chapter's last screen, once the photo has been looked at and put away.
+# The chapter's last screen, once Peter is out of the gate with the photo.
 var ending: Control
+# What Ngày 2 brought (night_brief.gd): the group's help by phone, the day's leads.
+var support := "none"
+var leads: Array = []
+var gear: Dictionary = {}
+var phone: Node
+var exit_item: Node3D
+var last_step := -1
+var left_school := false
 
 func setup(school: Node3D) -> void:
 	world = school
@@ -109,6 +122,8 @@ func setup(school: Node3D) -> void:
 	guard.caught.connect(_on_caught)
 	guard.went_out.connect(func() -> void: hud.show_tip("Bác bảo vệ ra sân rồi · phá tường ngay!" if step() == 5 else "Bác bảo vệ vừa ra sân tuần tra"))
 	guard.came_in.connect(func() -> void: hud.show_tip("Bác đã vào trong · đi ngang mà thấy bức tường đục dở thì bác sẽ tuần tra gắt hơn!" if step() == 5 and wall.damaged() else "Bác bảo vệ đã vào lại trong trường", 5.0))
+	guard.went_out.connect(_on_guard_out)
+	guard.came_in.connect(_on_guard_in)
 	_build_save_room()
 	old_photo = OldPhoto.new()
 	world.add_child(old_photo)
@@ -141,21 +156,33 @@ func setup(school: Node3D) -> void:
 	cameras = CameraSystem.new()
 	add_child(cameras)
 	cameras.setup(self, world)
-	# Chalk is Night 1's decoy; here the empty cans are.
-	world.player.chalk = 0
+	# What Peter bought in town in the evening comes in with him; the cans are found here.
+	gear = preload("res://scripts/night_gear.gd").read()
+	support = Brief.support(gear)
+	leads = Brief.leads(gear)
+	world.player.inventory.assign(Brief.loadout(gear))
+	world.player.select_item("torch")
+	# The group waits outside and texts (single player only).
+	if world.online_role == "":
+		phone = NightPhone.new()
+		add_child(phone)
+		phone.setup(self)
+	_build_exit()
 	# Khéo léo from the days' part-time work makes for softer steps.
 	world.player.quiet_skill = int(preload("res://scripts/night_gear.gd").read().get("skill", 0))
 	ending = ChapterEnd.new()
 	world.get_node("HUD").get_child(0).add_child(ending)
 	ending.setup()
 	safe_part.card.closed.connect(func() -> void:
-		if state.safe: end_chapter())
+		if state.safe and not left_school: _photo_put_away())
 	state = _fresh_state()
 	_apply_state()
 	cameras.reset(state)
 	_print_photo()
 	guard.start(minute())
 	_save("")
+	_greet()
+	_route_guard_when_ready()
 
 static func _fresh_state() -> Dictionary:
 	return {"code": CementSafe.random_code(), "photo": false, "retaken": false, "found": [], "visited": [], "paper": false, "axe": false, "wall": false, "opened": false, "safe": false,
@@ -191,6 +218,11 @@ func _hint() -> String:
 		if not state.paper: return "Chưa có mã · mẩu giấy ở ngăn kéo bàn hiệu trưởng, cạnh chỗ tấm ảnh cũ (B-104)"
 		return "Mã trên tờ giấy: %s · két sắt trong căn phòng bị bịt" % _spaced(state.code)
 	return STEPS[step()][1]
+
+# The step's hint, with what the day turned up about it underneath.
+func hint_text() -> String:
+	var lead := Brief.lead_line(leads, step())
+	return _hint() if lead == "" else _hint() + "\n" + lead
 
 static func _spaced(text: String) -> String:
 	var out := ""
@@ -228,6 +260,7 @@ func _target() -> Vector3:
 		4: return SHED_AT
 		5: return SealedDoor.DOOR + Vector3.UP * 1.3
 		6: return PHOTO_AT if not state.paper else CementSafe.SAFE_AT + Vector3.UP * 0.9
+		7: return EXIT_AT + Vector3.UP
 	return Vector3.INF
 
 func ui_open() -> bool:
@@ -237,9 +270,27 @@ func ui_open() -> bool:
 func locks_player() -> bool:
 	return fail_clock >= 0.0 or ending != null and ending.is_open()
 
-# The photo is out of the safe and has been looked at: the night is over.
+# The photo is out of the safe and put away: now out of the school with it.
+func _photo_put_away() -> void:
+	hud.show_tip("Đã có tấm ảnh · lẻn ra cổng chính, chỗ đã trèo vào", 5.0)
+	if support != "none":
+		group_text("careful", "night_photo", "nhắn Peter ra nhanh, cả nhóm đang đợi ở ngoài cổng")
+
+# Out of the gate with the photo: the night is over.
+func leave_school() -> void:
+	if not state.safe or left_school: return
+	left_school = true
+	world.player.velocity = Vector3.ZERO
+	world.player.enabled = false
+	group_text("worried", "night_out", "cả nhóm thấy Peter trèo ra, hỏi lấy được gì chưa")
+	hud.show_tip("Đã ra khỏi trường", 2.5)
+	await get_tree().create_timer(2.0).timeout
+	end_chapter()
+
 func end_chapter() -> void:
 	if ending.is_open(): return
+	if phone != null and phone.is_open(): phone.toggle()
+	Brief.carry_home(gear, world.player.inventory)
 	guard.guard.sensing = false
 	guard.stop()
 	cameras.freeze()
@@ -261,6 +312,8 @@ func hear(at: Vector3, radius: float, source: String) -> void:
 	cameras.hear(at, radius, source)
 
 func _process(delta: float) -> void:
+	if exit_item != null and exit_item.visible != (state.safe and not left_school):
+		exit_item.set_available(state.safe and not left_school)
 	if fail_clock >= 0.0:
 		fail_clock += delta
 		if fail_clock >= FAIL_SECONDS:
@@ -277,7 +330,10 @@ func _process(delta: float) -> void:
 	_check_save_room()
 	wall.set_active(step() == 5)
 	_check_wall_seen()
-	hud.show_goal(goal(), _hint(), _target())
+	hud.show_goal(goal(), hint_text(), _target())
+	if step() != last_step:
+		_on_step(last_step, step())
+		last_step = step()
 	hud.show_guard(guard.outside_now(), _guard_extra())
 	tip_clock -= delta
 	if tip_clock <= 0.0 and tip_index < TIPS.size():
@@ -292,7 +348,7 @@ func _save(reason: String) -> void:
 	state.cans = p.inventory.count("can")
 	checkpoint = {"state": state.duplicate(true), "at": p.global_position, "yaw": p.rotation.y,
 		"prep": world.survival.preparation_time, "run": world.survival.run_time, "phase": world.survival.phase,
-		"battery": p.battery}
+		"battery": p.battery, "inventory": p.inventory.duplicate()}
 	if reason != "":
 		hud.show_tip("Đã lưu · " + reason, 3.0)
 
@@ -334,6 +390,9 @@ func _restore() -> void:
 	world.survival.preparation_time = checkpoint.prep
 	world.survival.run_time = checkpoint.run
 	world.survival.phase = checkpoint.phase
+	p.inventory.assign(checkpoint.inventory)
+	if p.selected_slot >= 0 and p.selected_slot < p.inventory.size() and p.inventory[p.selected_slot] == "":
+		p.select_item("torch")
 	state = checkpoint.state.duplicate(true)
 	_apply_state()
 	# Not in _apply_state: that also runs mid-night, and this puts the watcher back in his chair.
@@ -345,6 +404,9 @@ func _restore() -> void:
 			far = stop.at
 	guard.start(minute(), far)
 	hud.show_tip("Quay lại lần lưu gần nhất", 3.0)
+	last_step = step()
+	if support == "all":
+		group_text("careful", "night_caught", "hỏi Peter có sao không, bảo cứ bình tĩnh làm lại")
 
 # Puts the world back in line with `state` (at the start and after a restore).
 func _apply_state() -> void:
@@ -372,6 +434,9 @@ func sync_axe() -> void:
 	if state.axe and slot < 0:
 		var there: String = p.inventory[AXE_SLOT]
 		var free: int = p.inventory.find("")
+		# A full bag: a can makes room, the axe never takes the place of something bought.
+		if free < 0 and there != "can":
+			free = p.inventory.rfind("can")
 		if there != "" and free >= 0:
 			p.inventory[free] = there
 		p.inventory[AXE_SLOT] = "axe"
@@ -610,3 +675,52 @@ func _on_wall_opened() -> void:
 	state.wall = true
 	_save("Đã đục thủng tường")
 	hud.show_tip("Lỗ đã đủ rộng · ngồi xuống (C) để chui vào", 5.0)
+
+# --- Ngày 2's group, by phone (night_brief.gd) ---
+
+func clock_text() -> String:
+	var total := 22 * 60 + 30 + int(minute())
+	return "%02d:%02d" % [(total / 60) % 24, total % 60]
+
+func group_text(part: String, key: String, about: String) -> void:
+	if phone == null: return
+	var story: Dictionary = State.load_story()
+	phone.text(State.who(story, part), State.line(story, key, about))
+
+func _greet() -> void:
+	await get_tree().create_timer(3.0).timeout
+	match support:
+		"all": group_text("worried", "night_start_all", "cả nhóm đứng ngoài cổng, sẽ nhắn khi thấy bác bảo vệ ra sân")
+		"verified": group_text("careful", "night_start_verified", "nhóm chỉ canh giúp lúc bác bảo vệ ra sân")
+		_: group_text("contractor", "night_start_kept", "nhóm đợi ở ngoài, không biết nhiều nên chỉ dặn cẩn thận")
+
+func _on_guard_out() -> void:
+	if support != "none":
+		group_text("careful", "night_guard_out", "thấy đèn pin bác bảo vệ ra sân")
+
+func _on_guard_in() -> void:
+	if support != "none":
+		group_text("careful", "night_guard_in", "bác bảo vệ đã vào lại trong nhà")
+
+func _on_step(before: int, now: int) -> void:
+	if before < 0 or now <= before or support != "all" or now >= 7:
+		return
+	group_text("contractor", "night_step_%d" % now, "nhắc việc tiếp theo: " + STEPS[now][0].replace(" (%d/4)", ""))
+
+# Where Peter climbed in: E there takes him out, once the photo is his.
+func _build_exit() -> void:
+	exit_item = Item.new()
+	exit_item.name = "WayOut"
+	exit_item.size = Vector3(1.6, 1.6, 1.0)
+	exit_item.position = EXIT_AT + Vector3.UP * 0.9
+	exit_item.prompt = "E / Trèo ra ngoài"
+	exit_item.on_use = leave_school
+	world.add_child(exit_item)
+	exit_item.set_available(false)
+
+# His first route is worked out before the navigation map has synced (an empty path: a straight
+# line through the walls); once it has, he sets off again on a real one.
+func _route_guard_when_ready() -> void:
+	await world._wait_navigation_ready()
+	if fail_clock < 0.0 and not guard.scripted and not ending.is_open():
+		guard.start(minute())
